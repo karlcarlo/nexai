@@ -1,4 +1,4 @@
-# 主页：状态栏 + 时钟 / 农历 + 每日一句 + 桌宠 + 底部导航
+# 主页：状态条 + 时钟 / 农历 + 每日一句 + 桌宠 + 底部 Dock
 
 import time
 
@@ -23,52 +23,54 @@ def _pad2(n):
 
 def build(app, scr):
     th = app.theme
-    f14, f16, f24 = fonts.font(14), fonts.font(16), fonts.font(24)
-    m16, m48 = fonts.mont(16), fonts.mont(48)
+    m14, m16, m48 = fonts.mont(14), fonts.mont(16), fonts.mont(48)
+    f14, f16 = fonts.font(14), fonts.font(16)
 
-    # ---------- 状态栏 ----------
-    kit.box(scr, 0, 0, 800, 44, th.panel)
-    kit.hline(scr, 0, 43, 800, th.line)
-    kit.dot(scr, 16, 18, 8, th.accent2)
-    kit.label(scr, "小智", 32, 12, f16, th.text)
-    kit.label(scr, "NEXAI · DESKTOP PET", 76, 15, f14, th.muted)
-
-    wifi_dot = kit.dot(scr, 646, 19, 6, th.accent2)
-    kit.label(scr, "WiFi", 658, 15, f14, th.muted)
-    kit.label(scr, "5V", 704, 15, f14, th.muted)
-    clock_s = kit.label(scr, "--:--", 730, 12, m16, th.text, w=54,
-                        align=lv.TEXT_ALIGN.RIGHT)
+    kit.bg(scr, th)
+    kit.grid(scr, th, 40, 0, 0, 800, 480)
+    kit.brackets(scr, th)
+    app.build_statusbar(scr)
 
     # ---------- 时钟卡 ----------
-    kit.box(scr, 16, 56, 300, 156, th.panel, radius=16, border=1, border_color=th.line)
-    kit.box(scr, 16, 74, 4, 120, th.accent, radius=2)
-    big = kit.label(scr, "--:--", 32, 62, m48, th.text)
-    secs = kit.label(scr, ":--", 172, 86, m16, th.muted)
-    date_l = kit.label(scr, "--月--日 星期-", 32, 130, f16, th.text)
-    lunar_l = kit.label(scr, "农历", 32, 158, f14, th.muted)
+    kit.card(scr, 24, 56, 308, 168, th)
+    kit.micro(scr, "LOCAL TIME", 40, 72, th)
+    big = kit.label(scr, "--:--", 40, 84, m48, th.text)
+    kit.micro(scr, "UTC+8", 224, 84, th, w=88, align=lv.TEXT_ALIGN.RIGHT)
+    # 秒进度条：既是分隔线，也是秒针仪表
+    kit.box(scr, 40, 152, 276, 3, th.line_soft, radius=2)
+    sec_fill = kit.box(scr, 40, 152, 1, 3, th.accent, radius=2)
+    date_l = kit.label(scr, "--月--日 星期-", 40, 164, f16, th.text)
+    lunar_l = kit.label(scr, "农历", 40, 190, f14, th.muted)
 
     # ---------- 每日一句 ----------
-    kit.box(scr, 16, 224, 300, 152, th.panel, radius=16, border=1, border_color=th.line)
-    kit.box(scr, 16, 240, 4, 120, th.accent, radius=2)
+    kit.card(scr, 24, 240, 308, 136, th)
+    kit.micro(scr, "DAILY QUOTE", 40, 256, th)
     qi = time.localtime()[2] % len(QUOTES)
-    kit.label(scr, QUOTES[qi], 34, 244, f16, th.text, w=256)
-    kit.label(scr, "—— 每日一句", 34, 340, f14, th.muted)
+    kit.label(scr, QUOTES[qi], 40, 278, f16, th.text, w=276)
+    kit.label(scr, "—— 每日一句", 40, 342, f14, th.dim)
 
     # ---------- 桌宠卡 ----------
-    card = kit.box(scr, 332, 56, 452, 320, th.panel, radius=16,
+    kit.card(scr, 348, 56, 428, 320, th)
+    kit.micro(scr, "ASSISTANT", 364, 72, th)
+    chip = kit.box(scr, 636, 64, 124, 24, None, radius=12,
                    border=1, border_color=th.line)
-    mood = kit.label(scr, "我在听 · 叫「小智小智」", 352, 266, f16, th.text,
-                     w=412, align=lv.TEXT_ALIGN.CENTER)
-    kit.label(scr, "杭州   晴   24°   湿度 52%", 352, 294, f14, th.muted,
-              w=412, align=lv.TEXT_ALIGN.CENTER)
-    kit.label(scr, "轻点头像试试", 352, 320, f14, th.muted,
-              w=412, align=lv.TEXT_ALIGN.CENTER)
+    kit.dot(chip, 12, 9, 6, th.accent2)
+    kit.label(chip, "LISTENING", 24, 3, m14, th.accent2, letter_space=2)
 
-    pet = Pet(app, scr, 558, 96, mood_label=mood)
-    card.add_event_cb(lambda e: pet.poke(), lv.EVENT.CLICKED, None)
+    mood = kit.label(scr, "我在听 · 叫「小智小智」", 364, 306, f16, th.text,
+                     w=396, align=lv.TEXT_ALIGN.CENTER)
+    kit.label(scr, "杭州   晴   24°   湿度 52%", 364, 334, f14, th.muted,
+              w=396, align=lv.TEXT_ALIGN.CENTER)
 
-    # ---------- 底部导航 ----------
-    app.build_nav(scr, "home")
+    pet = Pet(app, scr, 562, 104, mood_label=mood)
+
+    # 整张卡可点，点哪儿都算摸头
+    hit = kit.box(scr, 348, 56, 428, 320, None, radius=18)
+    hit.add_flag(lv.obj.FLAG.CLICKABLE)
+    hit.add_event_cb(lambda e: pet.poke(), lv.EVENT.CLICKED, None)
+
+    # ---------- 底部 Dock ----------
+    app.build_dock(scr, "home")
 
     # ---------- 时间刷新 ----------
     def update_clock():
@@ -76,10 +78,10 @@ def build(app, scr):
         t = time.localtime()
         mon, mday, hour, minute, sec, wday = t[1], t[2], t[3], t[4], t[5], t[6]
         big.set_text("%s:%s" % (_pad2(hour), _pad2(minute)))
-        secs.set_text(":%s" % _pad2(sec))
-        clock_s.set_text("%s:%s" % (_pad2(hour), _pad2(minute)))
+        w = 276 * sec // 60
+        sec_fill.set_width(w if w > 2 else 2)
         date_l.set_text("%d月%s日 星期%s" % (mon, _pad2(mday),
-                                             "一二三四五六日"[wday]))
+                                            "一二三四五六日"[wday]))
         lunar_l.set_text("%s · %s" % (LUNAR[wday % 3], SOLAR_TERM[mday % 3]))
 
     update_clock()

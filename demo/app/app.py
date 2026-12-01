@@ -37,7 +37,9 @@ class App:
         self.screens = {}
         self.tick_cbs = []
         self.second_cbs = []
+        self._clocks = []
         self._toast = None
+        self._now = "--:--"
         self._tick_prev = time.ticks_ms()
 
         self._build_all()
@@ -51,7 +53,7 @@ class App:
 
     def _new_screen(self):
         scr = lv.obj()
-        scr.set_style_bg_color(kit.c(self.theme.bg), 0)
+        scr.set_style_bg_color(kit.c(self.theme.bg_top), 0)
         scr.set_style_bg_opa(lv.OPA.COVER, 0)
         scr.set_style_pad_all(0, 0)
         scr.set_style_radius(0, 0)
@@ -62,6 +64,7 @@ class App:
     def _build_all(self):
         self.tick_cbs = []
         self.second_cbs = []
+        self._clocks = []
         screens = {}
         for key in ("home", "tools", "settings"):
             screens[key] = self._new_screen()
@@ -83,22 +86,35 @@ class App:
 
     # ---------- 导航 ----------
 
-    def build_nav(self, scr, page_key):
+    def build_statusbar(self, scr):
         th = self.theme
-        y = 392
-        x0 = 16
-        bw = 146
-        gap = 8
+        kit.glow_dot(scr, 22, 26, 6, th.accent2, 10, 110)
+        kit.micro(scr, "NEXAI", 36, 19, th, color=th.muted)
+        kit.vline(scr, 98, 23, 14, th.line)
+        kit.label(scr, "小智", 108, 16, fonts.font(14), th.text)
+        kit.micro(scr, "WIFI", 612, 19, th)
+        kit.micro(scr, "5V", 668, 19, th)
+        lbl = kit.label(scr, "--:--", 712, 17, fonts.mont(16), th.text, w=64,
+                        align=lv.TEXT_ALIGN.RIGHT)
+        self._clocks.append(lbl)
+        kit.hline(scr, 24, 48, 752, th.line_soft)
+
+    def build_dock(self, scr, page_key):
+        """底部一条 Dock：5 个入口，当前页用 accent 淡底 + 顶部指示条。"""
+        th = self.theme
+        iw = 147
+        kit.card(scr, 24, 392, 752, 64, th, radius=22)
         for i, (key, txt) in enumerate(NAV):
+            x = 32 + i * iw
             active = key == page_key
-            b = kit.btn(scr, x0 + i * (bw + gap), y, bw, 64,
-                        th.accent if active else th.panel2,
-                        14, border=0 if active else 1,
-                        border_color=th.line,
-                        pressed=th.accent if active else th.line,
-                        on_click=lambda e, k=key: self.goto(k))
-            kit.label(b, txt, 0, 20, fonts.font(16),
-                      th.bg if active else th.muted, w=bw,
+            if active:
+                kit.box(scr, x + 5, 400, iw - 10, 48, th.accent, radius=14, opa=30)
+                kit.box(scr, x + iw // 2 - 18, 397, 36, 3, th.accent, radius=2)
+            hit = kit.box(scr, x, 396, iw, 56, None)
+            hit.add_flag(lv.obj.FLAG.CLICKABLE)
+            hit.add_event_cb(lambda e, k=key: self.goto(k), lv.EVENT.CLICKED, None)
+            kit.label(scr, txt, x + 5, 415, fonts.font(16),
+                      th.accent if active else th.muted, w=iw - 10,
                       align=lv.TEXT_ALIGN.CENTER)
 
     def goto(self, key):
@@ -123,7 +139,7 @@ class App:
         th = self.theme
         self._remove_toast()
         scr = self.screens[self.page]
-        box = kit.box(scr, 0, 0, 320, 46, bg=th.panel2, radius=23,
+        box = kit.box(scr, 0, 0, 320, 46, bg=th.panel_hi, radius=23,
                       border=1, border_color=th.line)
         kit.label(box, text, 0, 14, fonts.font(16), th.text, w=320,
                   align=lv.TEXT_ALIGN.CENTER)
@@ -146,6 +162,13 @@ class App:
     # ---------- 定时器 ----------
 
     def _on_second(self, t):
+        now = time.localtime()
+        self._now = "%02d:%02d" % (now[3], now[4])
+        for c in self._clocks:
+            try:
+                c.set_text(self._now)
+            except Exception:
+                pass
         for fn in list(self.second_cbs):
             fn()
 

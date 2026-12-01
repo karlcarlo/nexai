@@ -1,7 +1,7 @@
 # 小智 AI 工业桌宠 · nexai
 
 树莓派 3B + 5 寸 800×480 触摸屏的工业极简风 AI 桌面终端。
-当前仓库处于 **v0.1 demo** 阶段：跑通 LVGL 9 UI 框架、三套主题、触摸交互与动画。
+当前仓库处于 **v0.2 demo** 阶段：跑通 LVGL 9 UI 框架、工业仪表盘风格的界面与三套主题、触摸交互与动画。
 
 ```
 800×480 横屏 · LVGL 9.3 · lv_micropython · 树莓派 OS (64bit)
@@ -27,6 +27,7 @@
 | 模块 | 状态 |
 |---|---|
 | 渲染与输入（fbdev + evdev 触摸） | ✅ demo 可用 |
+| 界面 v2：仪表盘风格（网格/角标/微标签/Dock/声波） | ✅ |
 | 三套主题（经典 / 猫系 / 暖调）实时切换 | ✅ |
 | 主页：时钟 / 农历 / 每日一句 / 桌宠动画 | ✅ |
 | 工具页：番茄钟 / 沙漏 / 骰子 / 日历 | ✅ demo 级 |
@@ -65,9 +66,9 @@ demo/            运行在设备上的 MicroPython 应用
   app/pages/       主页 / 工具 / 设置
   vendor/          lv_utils + lv_timer（从 lv_micropython 复制）
   assets/fonts/    LVGL binfont 子集字体
-tools/            charset.txt + make_fonts.sh（字体子集化）
+tools/            charset.txt + make_fonts.sh（字体子集化）+ virtual_touch.py
 deploy/           同步 / 运行 / 抓帧脚本
-docs/             架构与接口设计
+docs/             架构、构建记录、界面规范、截图
 ```
 
 ## 在真机上跑
@@ -132,3 +133,8 @@ npm i -g lv_font_conv
 ```
 
 只打包 `tools/charset.txt` 里的字符（由 demo 源码自动提取），三档字号合计不到 0.5MB。
+
+## 界面规范
+
+改界面前先看 [docs/ui-design.md](docs/ui-design.md)：颜色/字号/间距/圆角/动效的 token 与规则，
+以及 v1「显得简陋」的原因和 v2 的对应处理。
