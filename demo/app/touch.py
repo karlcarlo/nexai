@@ -1,9 +1,9 @@
 # 触摸输入：直接读 evdev 的绝对坐标多点设备（ft5x06 等），注册为 LVGL pointer indev。
+# MicroPython 的 os 模块没有 open/poll，这里用 ffi 直接调 libc（unix 端口内置 ffi）。
 # 不依赖 LV_USE_EVDEV 编译开关，坐标映射完全可控。
 
-import os
-import select
-import struct
+import ffi
+import ustruct
 
 EV_SYN = 0
 EV_KEY = 1
@@ -16,8 +16,15 @@ ABS_MT_POSITION_Y = 0x36
 BTN_TOUCH = 0x14A
 
 _SYN_REPORT = 0
+_O_RDONLY = 0
+_O_NONBLOCK = 0x800  # Linux 上是 04000 八进制
+
 _FMT = "llHHi"
-_EV_SIZE = struct.calcsize(_FMT)  # 64 位系统上为 24 字节
+_EV_SIZE = ustruct.calcsize(_FMT)  # 64 位系统上为 24 字节
+
+_libc = ffi.open("libc.so.6")
+_open = _libc.func("i", "open", "si")
+_read = _libc.func("i", "read", "ipi")
 
 
 class Touch:
@@ -29,10 +36,11 @@ class Touch:
         self.invert_x = invert_x
         self.invert_y = invert_y
 
-        self.fd = os.open(dev, os.O_RDONLY | os.O_NONBLOCK)
-        self.poller = select.poll()
-        self.poller.register(self.fd, select.POLLIN)
+        self.fd = _open(dev, _O_RDONLY | _O_NONBLOCK)
+        if self.fd < 0:
+            raise OSError("open failed: %s" % dev)
 
+        self.buf = bytearray(_EV_SIZE * 64)
         self.raw_x = 0
         self.raw_y = 0
         self.down = False
@@ -61,17 +69,13 @@ class Touch:
         return x, y
 
     def _drain(self):
-        events = self.poller.poll(0)
-        if not events:
+        # 非阻塞读；没有数据时 read 返回 -1(EAGAIN)
+        n = _read(self.fd, self.buf, len(self.buf))
+        if n <= 0:
             return
-        try:
-            buf = os.read(self.fd, _EV_SIZE * 64)
-        except OSError:
-            return
-        n = len(buf)
         i = 0
         while i + _EV_SIZE <= n:
-            _sec, _usec, typ, code, val = struct.unpack_from(_FMT, buf, i)
+            _sec, _usec, typ, code, val = ustruct.unpack_from(_FMT, self.buf, i)
             i += _EV_SIZE
             if typ == EV_ABS:
                 if code == ABS_MT_POSITION_X or code == ABS_X:
@@ -80,8 +84,6 @@ class Touch:
                     self.raw_y = val
             elif typ == EV_KEY and code == BTN_TOUCH:
                 self.down = val != 0
-            elif typ == EV_SYN and code == _SYN_REPORT:
-                pass
 
     def _read(self, indev, data):
         self._drain()

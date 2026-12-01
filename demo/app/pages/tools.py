@@ -39,7 +39,7 @@ def build(app, scr):
     arc.set_style_arc_width(8, lv.PART.INDICATOR)
     arc.set_style_arc_color(kit.c(th.accent), lv.PART.INDICATOR)
     arc.set_style_pad_all(0, lv.PART.KNOB)
-    arc.set_style_bg_opa(lv.OPA.TRANSPARENT, lv.PART.KNOB)
+    arc.set_style_bg_opa(lv.OPA.TRANSP, lv.PART.KNOB)
 
     t_lab = kit.label(scr, "25:00", x + 132, y + 54, m24, th.text)
     state_lab = kit.label(scr, "已暂停", x + 132, y + 88, f14, th.muted)
@@ -116,15 +116,16 @@ def build(app, scr):
     x4, y4, w4, h4 = 418, 236, 350, 140
     _card(app, scr, x4, y4, w4, h4, "日历", f16, f14)
     t = time.localtime()
+    wday, mday = t[6], t[2]
     gap = ["一", "二", "三", "四", "五", "六", "日"]
     for i, g in enumerate(gap):
         kit.label(scr, g, x4 + 22 + i * 44, y4 + 44, f14, th.muted, w=40,
                   align=lv.TEXT_ALIGN.CENTER)
     for i, g in enumerate(gap):
-        col = th.accent if (i + 1) == t.tm_wday else th.text
-        bg = th.panel2 if (i + 1) == t.tm_wday else None
+        col = th.accent if (i + 1) == wday else th.text
+        bg = th.panel2 if (i + 1) == wday else None
         cell = kit.box(scr, x4 + 20 + i * 44, y4 + 72, 40, 40, bg, radius=12)
-        kit.label(cell, "%d" % (t.tm_mday + i - t.tm_wday + 1), 0, 11, f16, col,
+        kit.label(cell, "%d" % (mday + i - wday + 1), 0, 11, f16, col,
                   w=40, align=lv.TEXT_ALIGN.CENTER)
 
-    app.build_nav(scr)
+    app.build_nav(scr, "tools")

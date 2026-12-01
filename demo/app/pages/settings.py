@@ -38,7 +38,7 @@ def build(app, scr):
     s.set_size(300, 10)
     s.set_pos(420, 112)
     s.set_range(0, 100)
-    s.set_value(65)
+    s.set_value(65, 0)  # lv_slider_set_value(obj, value, anim)
     s.set_style_bg_color(kit.c(th.line), lv.PART.MAIN)
     s.set_style_bg_opa(lv.OPA.COVER, lv.PART.MAIN)
     s.set_style_radius(5, lv.PART.MAIN)
@@ -70,4 +70,4 @@ def build(app, scr):
     kit.label(scr, "Raspberry Pi 3B · 800×480", 420, 310, f14, th.muted)
     kit.label(scr, "LVGL 9 + MicroPython · 开源 DIY", 420, 330, f14, th.muted)
 
-    app.build_nav(scr)
+    app.build_nav(scr, "settings")

@@ -5,6 +5,14 @@ import lvgl as lv
 import os
 
 _cache = {}
+
+
+def _exists(path):
+    try:
+        os.stat(path)
+        return True
+    except OSError:
+        return False
 FONT_DIR = "assets/fonts/"
 
 _FALLBACK = {
@@ -29,7 +37,7 @@ def font(size):
 
     path = "S:" + os.getcwd() + "/" + FONT_DIR + "nexai_%d.bin" % size
     f = None
-    if os.path.exists(FONT_DIR + "nexai_%d.bin" % size):
+    if _exists(FONT_DIR + "nexai_%d.bin" % size):
         try:
             f = lv.binfont_create(path)
         except Exception as e:

@@ -19,6 +19,7 @@ After=systemd-user-sessions.service
 
 [Service]
 Type=simple
+ExecStartPre=+/bin/sh -c 'echo 0 > /sys/class/vtconsole/vtcon1/bind 2>/dev/null || true' 
 User=$USER_NAME
 WorkingDirectory=$APP_DIR/demo
 Environment=NEXAI_DISPLAY=fb

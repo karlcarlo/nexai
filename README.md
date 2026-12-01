@@ -7,6 +7,18 @@
 800×480 横屏 · LVGL 9.3 · lv_micropython · 树莓派 OS (64bit)
 ```
 
+## 真机效果
+
+| 主页（Classic） | 工具页 |
+|---|---|
+| ![home](docs/screenshots/home.png) | ![tools](docs/screenshots/tools.png) |
+
+| 设置页 | Cat 主题 | Tupi Warm 主题 |
+|---|---|---|
+| ![settings](docs/screenshots/settings.png) | ![cat](docs/screenshots/theme-cat.png) | ![tupi](docs/screenshots/theme-tupi.png) |
+
+> 以上均为 Pi 3B + 5 寸 800×480 屏、`/dev/fb0` 直接输出、从帧缓冲抓取的真实截图。
+
 ## 现状
 
 | 模块 | 状态 |
@@ -17,7 +29,25 @@
 | 工具页：番茄钟 / 沙漏 / 骰子 / 日历 | ✅ demo 级 |
 | 设置页：主题 / 音量 / 唤醒开关 | ✅ demo 级 |
 | 中文字体子集（16/24/48，约 480KB） | ✅ |
+| 真机 kiosk 自启（systemd + 关闭桌面会话） | ✅ 已装 |
 | 语音、音乐、相册、游戏、Web 配置、OTA | ⏳ 未开始 |
+
+## 真机实测（Pi 3B / 800×480 / fbdev）
+
+| 指标 | 数值 |
+|---|---|
+| 进程 RSS | ≈ 8.5 MB |
+| 空闲 CPU | ≈ 11%（单核占比，含 25fps 定时器与眨眼动画） |
+| 首帧到可用 | < 1s |
+| 触摸 | ft5x06 `/dev/input/event2`，绝对坐标，一次点击即响应 |
+
+验证方式（无需人工点屏）：`tools/virtual_touch.py` 用 `/dev/uinput` 造一个 800×480 虚拟触摸设备，
+按坐标注入点击，再抓 `/dev/fb0` 一帧比对：
+
+```bash
+cd ~/nexai && python3 tools/virtual_touch.py --wait 7 --gap 4 --tap 551,424 --tap 705,424
+# 另开一个终端用 NEXAI_TOUCH=<上一条命令打印的 NODE> 启动 demo，即可看到页面切换
+```
 
 ## 目录
 
@@ -50,7 +80,14 @@ docs/             架构与接口设计
 
 # 3) 纯 kiosk：停掉桌面，直接占 /dev/fb0
 sudo ~/nexai/deploy/run_kiosk.sh
+
+# 4) 装成开机自启服务（会关闭桌面会话，省 250-300MB）
+sudo ~/nexai/deploy/install_kiosk.sh
 ```
+
+> 这台机器上已经执行过第 4 步：默认启动目标为 `multi-user.target`，`nexai-demo.service` 开机自启，
+> 并且 `ExecStartPre` 会把 fbcon 从 fb0 解绑，避免控制台残影盖住界面。
+> 想恢复桌面：`sudo systemctl set-default graphical.target && sudo systemctl enable --now lightdm`。
 
 抓一帧看效果（真机 kiosk 模式）：
 

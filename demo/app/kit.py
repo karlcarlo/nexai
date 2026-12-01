@@ -28,7 +28,7 @@ def box(parent, x, y, w, h, bg=None, radius=0, border=0, border_color=0,
         if border_side is not None:
             o.set_style_border_side(border_side, 0)
     if bg is None:
-        o.set_style_bg_opa(lv.OPA.TRANSPARENT, 0)
+        o.set_style_bg_opa(lv.OPA.TRANSP, 0)
     else:
         o.set_style_bg_color(c(bg), 0)
         o.set_style_bg_opa(opa, 0)

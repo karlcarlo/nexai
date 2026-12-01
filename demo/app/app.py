@@ -30,7 +30,7 @@ STUBS = {
 class App:
     def __init__(self, display):
         self.d = display
-        self.theme = THEMES[0]
+        self.theme = theme_by_key(os.getenv("NEXAI_THEME") or "classic")
         self.page = os.getenv("NEXAI_PAGE") or "home"
         if self.page not in ("home", "tools", "settings"):
             self.page = "home"
@@ -83,14 +83,14 @@ class App:
 
     # ---------- 导航 ----------
 
-    def build_nav(self, scr):
+    def build_nav(self, scr, page_key):
         th = self.theme
         y = 392
         x0 = 16
         bw = 146
         gap = 8
         for i, (key, txt) in enumerate(NAV):
-            active = key == self.page
+            active = key == page_key
             b = kit.btn(scr, x0 + i * (bw + gap), y, bw, 64,
                         th.accent if active else th.panel2,
                         14, border=0 if active else 1,
@@ -109,7 +109,7 @@ class App:
             return
         self.page = key
         lv.screen_load_anim(self.screens[key],
-                            lv.SCREEN_LOAD_ANIM.MOVE_LEFT, 180, 0, False)
+                            lv.SCR_LOAD_ANIM.MOVE_LEFT, 180, 0, False)
 
     def set_theme(self, key):
         if key == self.theme.key:

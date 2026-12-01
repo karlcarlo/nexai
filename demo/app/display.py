@@ -11,6 +11,15 @@ WIDTH = 800
 HEIGHT = 480
 
 
+def _exists(path):
+    """MicroPython 的 os 没有 os.path（unix 端也一样）。"""
+    try:
+        os.stat(path)
+        return True
+    except OSError:
+        return False
+
+
 class Display:
     def __init__(self):
         self.mode = None
@@ -37,7 +46,7 @@ def _init_fb(d, w, h):
 
     from app import touch as touch_mod
     dev = os.getenv("NEXAI_TOUCH") or "/dev/input/event2"
-    if os.path.exists(dev):
+    if _exists(dev):
         d.touch = touch_mod.attach(lv, dev, w, h)
         d.indev = d.touch.indev
     else:
