@@ -16,27 +16,41 @@ def build(app, scr):
     kit.brackets(scr, th)
     app.build_statusbar(scr)
 
-    kit.label(scr, "设置", 24, 58, f24, th.text)
+    kit.label(scr, "设置", 24, 58, fonts.med(24), th.text)
     kit.micro(scr, "SETTINGS", 92, 68, th)
 
     # ---------- 主题 ----------
     kit.micro(scr, "THEME", 24, 100, th)
     for i, t in enumerate(THEMES):
-        y = 120 + i * 78
+        y = 120 + i * 70
         active = t.key == th.key
-        kit.card(scr, 24, y, 348, 66, th, radius=14)
+        kit.card(scr, 24, y, 348, 62, th, radius=14)
         if active:
-            kit.box(scr, 24, y, 348, 66, None, radius=14,
+            kit.box(scr, 24, y, 348, 62, None, radius=14,
                     border=2, border_color=th.accent)
-        kit.dot(scr, 42, y + 18, 30, t.accent)
-        kit.label(scr, t.name, 84, y + 12, f16, th.text)
-        kit.label(scr, t.key.upper(), 84, y + 36, m14, th.dim, letter_space=2)
+        kit.dot(scr, 42, y + 16, 28, t.accent)
+        kit.label(scr, t.name, 82, y + 10, f16, th.text)
+        kit.label(scr, t.key.upper(), 82, y + 32, m14, th.dim, letter_space=2)
         if active:
-            kit.chip(scr, 292, y + 21, 60, 24, "当前", th, fg=th.accent,
+            kit.chip(scr, 292, y + 19, 60, 24, "当前", th, fg=th.accent,
                      border=th.accent, font=fonts.font(14))
-        hit = kit.box(scr, 24, y, 348, 66, None, radius=14)
+        hit = kit.box(scr, 24, y, 348, 62, None, radius=14)
         hit.add_flag(lv.obj.FLAG.CLICKABLE)
         hit.add_event_cb(lambda e, k=t.key: app.set_theme(k), lv.EVENT.CLICKED, None)
+        hit.set_style_bg_color(kit.c(th.accent), lv.STATE.PRESSED)
+        hit.set_style_bg_opa(20, lv.STATE.PRESSED)
+
+    # ---------- 时钟样式 ----------
+    kit.micro(scr, "CLOCK FACE", 24, 330, th)
+    for i, (key, name) in enumerate((("digital", "数字"), ("analog", "表盘"))):
+        cx = 24 + i * 116
+        on = app.st.clock_style == key
+        c = kit.chip(scr, cx, 348, 108, 30, name, th,
+                     fg=th.accent if on else th.muted,
+                     border=th.accent if on else th.line,
+                     font=fonts.font(14))
+        c.add_flag(lv.obj.FLAG.CLICKABLE)
+        c.add_event_cb(lambda e, k=key: app.set_clock_style(k), lv.EVENT.CLICKED, None)
 
     # ---------- 音量 / 唤醒 ----------
     kit.card(scr, 408, 88, 368, 148, th, radius=16)

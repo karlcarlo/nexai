@@ -1,7 +1,7 @@
 # 小智 AI 工业桌宠 · nexai
 
 树莓派 3B + 5 寸 800×480 触摸屏的工业极简风 AI 桌面终端。
-当前仓库处于 **v0.2 demo** 阶段：跑通 LVGL 9 UI 框架、工业仪表盘风格的界面与三套主题、触摸交互与动画。
+当前仓库处于 **v0.3 demo** 阶段：LVGL 9 工业仪表盘界面、三套主题、图标系统、双字重、真实状态（WiFi/供电/天气）、按压反馈、可切换表盘时钟。
 
 ```
 800×480 横屏 · LVGL 9.3 · lv_micropython · 树莓派 OS (64bit)
@@ -9,9 +9,13 @@
 
 ## 真机效果
 
-| 主页（Classic） | 工具页 |
+| 主页（Classic） | 表盘时钟 |
 |---|---|
-| ![home](docs/screenshots/home.png) | ![tools](docs/screenshots/tools.png) |
+| ![home](docs/screenshots/home.png) | ![analog](docs/screenshots/analog.png) |
+
+| 工具页 | 设置页 |
+|---|---|
+| ![tools](docs/screenshots/tools.png) | ![settings](docs/screenshots/settings.png) |
 
 | 设置页 | Cat 主题 | Tupi Warm 主题 |
 |---|---|---|
@@ -28,6 +32,7 @@
 |---|---|
 | 渲染与输入（fbdev + evdev 触摸） | ✅ demo 可用 |
 | 界面 v2：仪表盘风格（网格/角标/微标签/Dock/声波） | ✅ |
+| 界面 v3：图元图标 / 中黑字重 / 真实 WiFi 与供电 / 按压反馈 / 表盘时钟 | ✅ |
 | 三套主题（经典 / 猫系 / 暖调）实时切换 | ✅ |
 | 主页：时钟 / 农历 / 每日一句 / 桌宠动画 | ✅ |
 | 工具页：番茄钟 / 沙漏 / 骰子 / 日历 | ✅ demo 级 |
@@ -40,8 +45,8 @@
 
 | 指标 | 数值 |
 |---|---|
-| 进程 RSS | ≈ 8.5 MB |
-| 空闲 CPU | ≈ 11%（单核占比，含 25fps 定时器与眨眼动画） |
+| 进程 RSS | ≈ 9.0 MB |
+| 空闲 CPU | ≈ 18%（单核占比，含 25fps 定时器、眨眼、声波、图标描边） |
 | 首帧到可用 | < 1s |
 | 触摸 | ft5x06 `/dev/input/event2`，绝对坐标，一次点击即响应 |
 

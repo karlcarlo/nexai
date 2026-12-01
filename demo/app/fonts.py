@@ -31,13 +31,14 @@ def _fallback(size):
     return getattr(lv, _FALLBACK[best])
 
 
-def font(size):
-    if size in _cache:
-        return _cache[size]
-
-    path = "S:" + os.getcwd() + "/" + FONT_DIR + "nexai_%d.bin" % size
+def _load(prefix, size):
+    key = (prefix, size)
+    if key in _cache:
+        return _cache[key]
+    name = "%s_%d.bin" % (prefix, size)
+    path = "S:" + os.getcwd() + "/" + FONT_DIR + name
     f = None
-    if _exists(FONT_DIR + "nexai_%d.bin" % size):
+    if _exists(FONT_DIR + name):
         try:
             f = lv.binfont_create(path)
         except Exception as e:
@@ -45,8 +46,18 @@ def font(size):
             f = None
     if f is None:
         f = _fallback(size)
-    _cache[size] = f
+    _cache[key] = f
     return f
+
+
+def font(size):
+    """正文字重（黑体）。"""
+    return _load("nexai", size)
+
+
+def med(size):
+    """中黑字重（Noto Sans SC Medium 实例），用于标题。"""
+    return _load("nexaib", size)
 
 
 def mont(size):
@@ -57,3 +68,5 @@ def mont(size):
 def preload(sizes=(14, 16, 24, 48)):
     for s in sizes:
         font(s)
+    for s in (16, 24):
+        med(s)

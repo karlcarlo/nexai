@@ -18,7 +18,7 @@ def build(app, scr):
     kit.brackets(scr, th)
     app.build_statusbar(scr)
 
-    kit.label(scr, "工具", 24, 58, f24, th.text)
+    kit.label(scr, "工具", 24, 58, fonts.med(24), th.text)
     kit.micro(scr, "UTILITIES", 92, 68, th)
 
     # ---------- 番茄钟 ----------

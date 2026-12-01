@@ -43,7 +43,7 @@ class Pet:
                         border=1, border_color=th.line_soft)
         # 扫描线
         for i in range(4):
-            kit.box(visor, 8, 12 + i * 22, vw - 16, 1, th.accent2, opa=26)
+            kit.box(visor, 8, 12 + i * 22, vw - 16, 1, th.accent2, opa=38)
 
         # 眼睛 + 高光
         self.eye_w = 30

@@ -1,11 +1,12 @@
-# 应用主干：主题状态、页面注册、导航、时钟与动画 tick 调度。
+# 应用主干：状态、主题、页面注册、导航 Dock、时钟与动画调度。
 
 import os
 import time
 
 import lvgl as lv
 
-from app import kit, fonts
+from app import kit, fonts, icons
+from app.state import State
 from app.theme import THEMES, theme_by_key
 from app.pages import home, tools, settings
 
@@ -30,14 +31,15 @@ STUBS = {
 class App:
     def __init__(self, display):
         self.d = display
-        self.theme = theme_by_key(os.getenv("NEXAI_THEME") or "classic")
-        self.page = os.getenv("NEXAI_PAGE") or "home"
-        if self.page not in ("home", "tools", "settings"):
-            self.page = "home"
+        self.st = State()
+        self.theme = theme_by_key(self.st.theme_key)
+        self.page = self.st.page
         self.screens = {}
         self.tick_cbs = []
         self.second_cbs = []
         self._clocks = []
+        self._wifi_bars = []
+        self._power = []
         self._toast = None
         self._now = "--:--"
         self._tick_prev = time.ticks_ms()
@@ -65,6 +67,7 @@ class App:
         self.tick_cbs = []
         self.second_cbs = []
         self._clocks = []
+        self._wifi_bars = []
         screens = {}
         for key in ("home", "tools", "settings"):
             screens[key] = self._new_screen()
@@ -84,7 +87,7 @@ class App:
             except Exception:
                 pass
 
-    # ---------- 导航 ----------
+    # ---------- 状态栏 ----------
 
     def build_statusbar(self, scr):
         th = self.theme
@@ -92,30 +95,61 @@ class App:
         kit.micro(scr, "NEXAI", 36, 19, th, color=th.muted)
         kit.vline(scr, 98, 23, 14, th.line)
         kit.label(scr, "小智", 108, 16, fonts.font(14), th.text)
-        kit.micro(scr, "WIFI", 612, 19, th)
-        kit.micro(scr, "5V", 668, 19, th)
-        lbl = kit.label(scr, "--:--", 712, 17, fonts.mont(16), th.text, w=64,
+
+        # WiFi 信号格（真实读取 /proc/net/wireless）
+        bars = []
+        n = self.st.wifi["bars"]
+        if n < 0:
+            n = 0
+        for i in range(4):
+            h = 3 + i * 3
+            bars.append(kit.box(scr, 604 + i * 5, 38 - h, 3, h,
+                                th.accent2 if i < n else th.line, radius=1))
+        self._wifi_bars.append(bars)
+
+        # 电源：市电 / 电池
+        pw = self.st.power
+        icons.power(scr, 636, 24, th.text, th.line,
+                    None if pw["src"] == "mains" else pw["pct"])
+
+        lbl = kit.label(scr, "--:--", 700, 17, fonts.mont(16), th.text, w=76,
                         align=lv.TEXT_ALIGN.RIGHT)
         self._clocks.append(lbl)
         kit.hline(scr, 24, 48, 752, th.line_soft)
 
+    # ---------- Dock ----------
+
     def build_dock(self, scr, page_key):
-        """底部一条 Dock：5 个入口，当前页用 accent 淡底 + 顶部指示条。"""
         th = self.theme
         iw = 147
         kit.card(scr, 24, 392, 752, 64, th, radius=22)
         for i, (key, txt) in enumerate(NAV):
             x = 32 + i * iw
             active = key == page_key
+            fg = th.accent if active else th.muted
+
+            item = kit.box(scr, x + 5, 400, iw - 10, 48,
+                           th.accent if active else None, radius=14,
+                           opa=30 if active else lv.OPA.COVER)
+            item.add_flag(lv.obj.FLAG.CLICKABLE)
+            item.add_event_cb(lambda e, k=key: self.goto(k), lv.EVENT.CLICKED, None)
+            # 按压反馈：亮度抬升 + 2% 缩放
+            item.set_style_bg_color(kit.c(th.accent), lv.STATE.PRESSED)
+            item.set_style_bg_opa(60, lv.STATE.PRESSED)
+            try:
+                item.set_style_transform_scale(248, lv.STATE.PRESSED)
+                item.set_style_transform_pivot_x((iw - 10) // 2, lv.STATE.PRESSED)
+                item.set_style_transform_pivot_y(24, lv.STATE.PRESSED)
+            except Exception:
+                pass
+
             if active:
-                kit.box(scr, x + 5, 400, iw - 10, 48, th.accent, radius=14, opa=30)
                 kit.box(scr, x + iw // 2 - 18, 397, 36, 3, th.accent, radius=2)
-            hit = kit.box(scr, x, 396, iw, 56, None)
-            hit.add_flag(lv.obj.FLAG.CLICKABLE)
-            hit.add_event_cb(lambda e, k=key: self.goto(k), lv.EVENT.CLICKED, None)
-            kit.label(scr, txt, x + 5, 415, fonts.font(16),
-                      th.accent if active else th.muted, w=iw - 10,
-                      align=lv.TEXT_ALIGN.CENTER)
+
+            icons.dock_icon(key, item, 33, 15, fg)
+            kit.label(item, txt, 59, 14, fonts.font(16), fg)
+
+    # ---------- 导航 ----------
 
     def goto(self, key):
         if key in STUBS:
@@ -130,7 +164,14 @@ class App:
     def set_theme(self, key):
         if key == self.theme.key:
             return
+        self.st.theme_key = key
         self.theme = theme_by_key(key)
+        self.rebuild()
+
+    def set_clock_style(self, key):
+        if key == self.st.clock_style:
+            return
+        self.st.clock_style = key
         self.rebuild()
 
     # ---------- 提示条 ----------
@@ -171,6 +212,25 @@ class App:
                 pass
         for fn in list(self.second_cbs):
             fn()
+
+        # 每 15 秒刷新一次信号格
+        self._net_tick = getattr(self, "_net_tick", 0) + 1
+        if self._net_tick % 15 == 0:
+            self.st.refresh_net()
+            self._redraw_wifi()
+
+    def _redraw_wifi(self):
+        th = self.theme
+        n = self.st.wifi["bars"]
+        if n < 0:
+            n = 0
+        for bars in self._wifi_bars:
+            for i, b in enumerate(bars):
+                try:
+                    b.set_style_bg_color(
+                        kit.c(th.accent2 if i < n else th.line), 0)
+                except Exception:
+                    pass
 
     def _on_tick(self, t):
         now = time.ticks_ms()

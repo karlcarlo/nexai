@@ -9,6 +9,7 @@ FONT="${1:-${NEXAI_FONT:-/mnt/c/Windows/Fonts/simhei.ttf}}"
 [ -f "$FONT" ] || { echo "字体不存在: $FONT"; exit 1; }
 command -v lv_font_conv >/dev/null || { echo "缺少 lv_font_conv: npm i -g lv_font_conv"; exit 1; }
 
+FONT_MED="${2:-${NEXAI_FONT_MED:-}}"
 SYMS="$(tr -d '\n' < tools/charset.txt)"
 mkdir -p demo/assets/fonts
 for s in 14 16 24 48; do
@@ -16,4 +17,13 @@ for s in 14 16 24 48; do
     --symbols "$SYMS" -o "demo/assets/fonts/nexai_$s.bin"
   echo "  -> demo/assets/fonts/nexai_$s.bin"
 done
+
+# 中黑（Medium）字重：只做标题用到的 16/24
+if [ -n "$FONT_MED" ] && [ -f "$FONT_MED" ]; then
+  for s in 16 24; do
+    lv_font_conv --font "$FONT_MED" --size "$s" --bpp 4 --format bin --no-compress \
+      --symbols "$SYMS" -o "demo/assets/fonts/nexaib_$s.bin"
+    echo "  -> demo/assets/fonts/nexaib_$s.bin"
+  done
+fi
 ls -la demo/assets/fonts

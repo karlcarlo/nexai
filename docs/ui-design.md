@@ -78,14 +78,70 @@
 | 页面切换 | 180ms MOVE_LEFT | 方向与层级一致 |
 | 点按回弹 | 12 tick ≈ 480ms | 位移 ±9px |
 
-## 7. 还能继续提升的地方
+## 7. v3 五项升级（已落地）
 
-1. **图标系统**：Dock 目前只有文字。可以用 LVGL 图元画一套 16×16 线性图标（麦克风/音符/相框/扳手/齿轮），
-   保持 1.5px 线宽统一。
-2. **字重层级**：现在只有 Regular。中文再生成一档 Medium（`lv_font_conv` 用同一 TTF 的另一字重），
-   标题会更"立"。
-3. **真实数据**：天气图标（晴/多云/雨用图元画太阳、云、雨滴）、WiFi 信号强度格、电量。
-4. **表盘化时钟**：把 48px 数字换成细环 + 双圈指针，工业感更强（但可读性下降，建议做成可切换样式）。
-5. **按压反馈**：Dock 与卡片按下时加 2% 缩放 + 亮度变化（LVGL `transform_scale`）。
-6. **空状态/加载态**：语音、音乐接入后需要骨架屏与"未连接"状态，别让空白卡片出现。
-7. **横竖屏**：文档要求横屏，如果以后竖屏，这套 8pt 网格与 Dock 可直接迁移。
+### 7.1 图标系统（`app/icons.py`）
+
+18×18 画布、2px 描边、圆头端点，全部由图元与 `lv.line` 绘制，无位图资源：
+
+| 图标 | 构成 | 用途 |
+|---|---|---|
+| 麦克风 | 胶囊 + U 形支架 + 底座 | 对话 |
+| 音符 | 符头 + 符干 + 符尾 | 音乐 |
+| 相片 | 外框 + 山形折线 + 太阳点 | 相册 |
+| 扳手 | 斜柄 + 开口头 + 支点 | 工具 |
+| 齿轮 | 外圈 + 中心 + 四向齿 | 设置 |
+| 太阳/云/雨/多云 | 圆点 + 射线 / 双圆弧 / 雨丝 | 天气 |
+| 信号格 | 4 根递增竖条 | WiFi |
+| 电源/电池 | 电源符号 / 电池壳 + 电量填充 | 供电 |
+
+指针类图形用 `_apply()` 归一化坐标后写入 `lv.line`，所以表盘指针可以**原地更新**而不必每秒重建对象。
+
+### 7.2 中黑字重（400 / 500 两档）
+
+思源黑体可变字体 `NotoSansSC-VF` 用 `fontTools.varLib.instancer` 实例化出 400 / 500 两个字重，
+再用 `lv_font_conv` 按字符集裁剪。标题走 500，正文走 400，数字始终走 Montserrat。
+
+```bash
+# 生成 Medium 实例（Pi 上用 venv 避开 PEP 668）
+python3 -m venv /tmp/ftenv && /tmp/ftenv/bin/pip install fonttools
+/tmp/ftenv/bin/python -c "from fontTools import ttLib; from fontTools.varLib.instancer import instantiateVariableFont; instantiateVariableFont(ttLib.TTFont('NotoSansSC-VF.ttf'), {'wght':500}).save('NotoSansSC-Medium.ttf')"
+./tools/make_fonts.sh NotoSansSC-Regular.ttf NotoSansSC-Medium.ttf
+```
+
+字体总量仍只有 976KB（6 个 bin：正文 4 档 + 中黑 2 档）。
+
+### 7.3 真实状态接入（`app/state.py`）
+
+| 数据 | 来源 | 说明 |
+|---|---|---|
+| WiFi 信号格 | `/proc/net/wireless` 第 3 列 quality（0–70） | 实测 `64 → 4 格`，每 15s 刷新 |
+| 供电 | `/sys/class/power_supply` 有无电池 | Pi 3B 无电池 → 电源符号；有电池则画电量条 |
+| 天气 | `~/.config/nexai/state.json` 或内置缺省 | 条件码 `sun/cloud/rain/partly` → 图标；接入 API 后只需覆盖这里 |
+
+状态文件也是将来 Web 配置进程写 UI 的入口，格式已经固定。
+
+### 7.4 按压反馈
+
+- Dock 项按下：accent 底色 30 → 60 opacity，并 `transform_scale(248/256)`（≈2% 缩小），以中心为轴
+- 卡片按下：accent 底色 14 opacity 的极淡高亮
+- 主题卡/设置项按下：20 opacity
+
+**不用阴影/模糊做反馈**：Pi 3B 上阴影每帧都要重算，颜色+缩放足够且几乎零成本。
+
+### 7.5 表盘时钟
+
+设置页 `CLOCK FACE` 可切「数字 / 表盘」：
+
+- 表盘：1px 表圈 + 12 个刻度点（3/6/9/12 accent 加粗）+ 时针 4px / 分针 3px / 秒针 1px
+- 指针角度：`((h%12) + m/60)*30`、`(m + s/60)*6`、`s*6`，每秒原地重设点集
+- 数字模式：48px Montserrat + 秒进度条
+
+## 8. 还能继续提升的地方
+
+1. ⏳ **天气 API**：心知/和风接口 + 城市配置，替换 `state.py` 里的占位数据
+2. ⏳ **音量/亮度滑块的触感**：滑到端点时的短促反馈
+3. ⏳ **页面转场**：目前是整屏 `MOVE_LEFT`，可改成"卡片淡入 + 位移 8px"更轻
+4. ⏳ **深色/浅色适配的图标线条粗细**：浅色主题下 2px 描边偏重，可降到 1.5px（需半像素栅格化，LVGL 不支持，可改用 1px + 更高对比）
+5. ⏳ **表盘秒针平滑**：现在 1s 一跳，可改成 250ms 步进做扫秒
+6. ⏳ **数据空态**：天气/网络取不到时的占位文案（现在直接显示缺省值）
