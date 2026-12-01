@@ -17,7 +17,10 @@
 |---|---|---|
 | ![settings](docs/screenshots/settings.png) | ![cat](docs/screenshots/theme-cat.png) | ![tupi](docs/screenshots/theme-tupi.png) |
 
+![boot](docs/screenshots/boot.png)
+
 > 以上均为 Pi 3B + 5 寸 800×480 屏、`/dev/fb0` 直接输出、从帧缓冲抓取的真实截图。
+> 最后一张是 `sudo reboot` 之后自动进入的画面。
 
 ## 现状
 
@@ -29,7 +32,7 @@
 | 工具页：番茄钟 / 沙漏 / 骰子 / 日历 | ✅ demo 级 |
 | 设置页：主题 / 音量 / 唤醒开关 | ✅ demo 级 |
 | 中文字体子集（16/24/48，约 480KB） | ✅ |
-| 真机 kiosk 自启（systemd + 关闭桌面会话） | ✅ 已装 |
+| 真机 kiosk 自启（systemd + 关闭桌面会话） | ✅ 已装，重启后直接进桌宠 |
 | 语音、音乐、相册、游戏、Web 配置、OTA | ⏳ 未开始 |
 
 ## 真机实测（Pi 3B / 800×480 / fbdev）
