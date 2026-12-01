@@ -14,9 +14,23 @@ import lvgl as lv
 from app import display, fonts
 from app.app import App
 
+_fs = None
+
+
+def _init_fs():
+    """LVGL 的文件系统：binfont 通过 'S:' 盘读取，这里用 Python 实现的 POSIX 驱动。"""
+    global _fs
+    import fs_driver
+    _fs = lv.fs_drv_t()
+    fs_driver.fs_register(_fs, "S", 4096)
+
 
 def main():
     d = display.init()
+    try:
+        _init_fs()
+    except Exception as e:
+        print("fs driver init failed:", e)
     fonts.preload()
     app = App(d)
 

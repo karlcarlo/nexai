@@ -23,7 +23,8 @@ def _pad2(n):
 
 def build(app, scr):
     th = app.theme
-    f14, f16, f24, f48 = fonts.font(14), fonts.font(16), fonts.font(24), fonts.font(48)
+    f14, f16, f24 = fonts.font(14), fonts.font(16), fonts.font(24)
+    m16, m48 = fonts.mont(16), fonts.mont(48)
 
     # ---------- 状态栏 ----------
     kit.box(scr, 0, 0, 800, 44, th.panel)
@@ -35,14 +36,14 @@ def build(app, scr):
     wifi_dot = kit.dot(scr, 646, 19, 6, th.accent2)
     kit.label(scr, "WiFi", 658, 15, f14, th.muted)
     kit.label(scr, "5V", 704, 15, f14, th.muted)
-    clock_s = kit.label(scr, "--:--", 732, 12, f16, th.text, w=52,
+    clock_s = kit.label(scr, "--:--", 730, 12, m16, th.text, w=54,
                         align=lv.TEXT_ALIGN.RIGHT)
 
     # ---------- 时钟卡 ----------
     kit.box(scr, 16, 56, 300, 156, th.panel, radius=16, border=1, border_color=th.line)
     kit.vline(scr, 16, 56, 156, th.accent)
-    big = kit.label(scr, "--:--", 32, 62, f48, th.text)
-    secs = kit.label(scr, ":--", 172, 84, f16, th.muted)
+    big = kit.label(scr, "--:--", 32, 62, m48, th.text)
+    secs = kit.label(scr, ":--", 172, 86, m16, th.muted)
     date_l = kit.label(scr, "--月--日 星期-", 32, 130, f16, th.text)
     lunar_l = kit.label(scr, "农历", 32, 158, f14, th.muted)
 

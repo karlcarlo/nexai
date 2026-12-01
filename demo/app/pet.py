@@ -49,7 +49,7 @@ class Pet:
                              self.eye_w, self.eye_h, th.accent2, radius=10)
 
         # 嘴
-        self.mouth = kit.box(parent, cx - 12, top + 108, 24, 4, th.accent, radius=2)
+        self.mouth = kit.box(parent, cx - 12, top + 114, 24, 4, th.accent, radius=2)
 
         # 眨眼状态机
         self._blink_t = 0

@@ -27,9 +27,9 @@ def font(size):
     if size in _cache:
         return _cache[size]
 
-    path = FONT_DIR + "nexai_%d.bin" % size
+    path = "S:" + os.getcwd() + "/" + FONT_DIR + "nexai_%d.bin" % size
     f = None
-    if os.path.exists(path):
+    if os.path.exists(FONT_DIR + "nexai_%d.bin" % size):
         try:
             f = lv.binfont_create(path)
         except Exception as e:
@@ -39,6 +39,11 @@ def font(size):
         f = _fallback(size)
     _cache[size] = f
     return f
+
+
+def mont(size):
+    """内置 Montserrat，用于数字/英文，观感比黑体更利落。"""
+    return getattr(lv, "font_montserrat_%d" % size)
 
 
 def preload(sizes=(14, 16, 24, 48)):

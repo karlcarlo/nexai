@@ -17,7 +17,8 @@ def _card(app, scr, x, y, w, h, title, f16, f14):
 
 def build(app, scr):
     th = app.theme
-    f14, f16, f24, f48 = fonts.font(14), fonts.font(16), fonts.font(24), fonts.font(48)
+    f14, f16, f24 = fonts.font(14), fonts.font(16), fonts.font(24)
+    m24, m48 = fonts.mont(24), fonts.mont(48)
 
     kit.label(scr, "工具", 32, 14, f24, th.text)
     kit.label(scr, "四个小东西 · demo", 100, 22, f14, th.muted)
@@ -40,7 +41,7 @@ def build(app, scr):
     arc.set_style_pad_all(0, lv.PART.KNOB)
     arc.set_style_bg_opa(lv.OPA.TRANSPARENT, lv.PART.KNOB)
 
-    t_lab = kit.label(scr, "25:00", x + 132, y + 54, f24, th.text)
+    t_lab = kit.label(scr, "25:00", x + 132, y + 54, m24, th.text)
     state_lab = kit.label(scr, "已暂停", x + 132, y + 88, f14, th.muted)
 
     pomo = {"left": 25 * 60, "run": False, "acc": 0}
@@ -98,7 +99,7 @@ def build(app, scr):
     # ---------- 摇一摇 ----------
     x3, y3, w3, h3 = 32, 236, 350, 140
     _card(app, scr, x3, y3, w3, h3, "摇一摇 · 骰子", f16, f14)
-    res = kit.label(scr, "6", x3 + 56, y3 + 42, f48, th.accent, w=90,
+    res = kit.label(scr, "6", x3 + 56, y3 + 42, m48, th.accent, w=90,
                     align=lv.TEXT_ALIGN.CENTER)
 
     def shake(e):
