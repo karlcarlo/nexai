@@ -4,6 +4,7 @@
 #
 # 真机上如果桌面会话占着 DRM，用 deploy/run_kiosk.sh 走纯 fbdev。
 
+import os
 import sys
 import time
 
@@ -33,6 +34,20 @@ def main():
         print("fs driver init failed:", e)
     fonts.preload()
     app = App(d)
+
+    # 无 MQTT 时也能验证收消息链路：定时注入一条测试消息
+    test = os.getenv("NEXAI_PUSH_TEST")
+    if test:
+        def _push(t):
+            app.push_message({
+                "id": "test-%d" % time.ticks_ms(),
+                "ts": int(time.time()),
+                "level": "urgent",
+                "source": "system",
+                "title": "测试推送",
+                "body": "来自 NEXAI_PUSH_TEST 的注入",
+            })
+        lv.timer_create(_push, int(test), None)
 
     # unix 移植需要一个事件循环来推进 lv_timer_handler
     try:

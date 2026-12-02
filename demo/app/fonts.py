@@ -65,7 +65,7 @@ def mont(size):
     return getattr(lv, "font_montserrat_%d" % size)
 
 
-def preload(sizes=(14, 16, 24, 48)):
+def preload(sizes=(14, 16)):
     for s in sizes:
         font(s)
     for s in (16, 24):

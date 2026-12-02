@@ -10,7 +10,7 @@ from app import kit, fonts
 
 def build(app, scr):
     th = app.theme
-    f14, f16, f24 = fonts.font(14), fonts.font(16), fonts.font(24)
+    f14, f16 = fonts.font(14), fonts.font(16)
     m24, m48 = fonts.mont(24), fonts.mont(48)
 
     kit.bg(scr, th)

@@ -17,6 +17,10 @@
 |---|---|
 | ![tools](docs/screenshots/tools.png) | ![settings](docs/screenshots/settings.png) |
 
+| 消息中心 | 空状态 |
+|---|---|
+| ![messages](docs/screenshots/messages.png) | ![empty](docs/screenshots/messages-empty.png) |
+
 | 设置页 | Cat 主题 | Tupi Warm 主题 |
 |---|---|---|
 | ![settings](docs/screenshots/settings.png) | ![cat](docs/screenshots/theme-cat.png) | ![tupi](docs/screenshots/theme-tupi.png) |
@@ -39,7 +43,8 @@
 | 设置页：主题 / 音量 / 唤醒开关 | ✅ demo 级 |
 | 中文字体子集（16/24/48，约 480KB） | ✅ |
 | 真机 kiosk 自启（systemd + 关闭桌面会话） | ✅ 已装，重启后直接进桌宠 |
-| 语音、音乐、相册、游戏、Web 配置、OTA | ⏳ 未开始 |
+| 消息中心（MQTT 接收电脑端推送） | ✅ UI 完成，传输层待接 |
+| 语音、相册、游戏、Web 配置、OTA | ⏳ 未开始 |
 
 ## 真机实测（Pi 3B / 800×480 / fbdev）
 
@@ -143,3 +148,11 @@ npm i -g lv_font_conv
 
 改界面前先看 [docs/ui-design.md](docs/ui-design.md)：颜色/字号/间距/圆角/动效的 token 与规则，
 以及 v1「显得简陋」的原因和 v2 的对应处理。
+
+## 消息中心（Dock「消息」）
+
+电脑端通过 MQTT 推送通知，设备侧已有列表页、未读角标与分级提示（信息/提醒/紧急）。
+完整方案见 [docs/mqtt-messages.md](docs/mqtt-messages.md)：拓扑、主题与载荷契约、重连与去重、电脑端 publisher、分阶段落地。
+
+UI 侧预留了接口：工作线程调用 `app.push_message(dict)`，UI 线程在 40ms tick 内消费并刷新。
+无 MQTT 时可用 `NEXAI_PUSH_TEST=2500` 注入一条测试消息验证链路，`NEXAI_DEMO_MSGS=1` 可填充三条示例数据。

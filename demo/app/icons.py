@@ -52,6 +52,12 @@ def note(parent, x, y, color):
     _stroke(parent, x, y, [(8, 13), (8, 4), (14, 6)], 2, color)
 
 
+def envelope(parent, x, y, color):
+    """信封：外框 + 折角。"""
+    kit.box(parent, x + 1, y + 4, 16, 11, None, radius=2, border=2, border_color=color)
+    _stroke(parent, x, y, [(2, 5), (9, 11), (16, 5)], 2, color)
+
+
 def photo(parent, x, y, color):
     """相片：外框 + 山形 + 太阳。"""
     kit.box(parent, x + 1, y + 3, 16, 12, None, radius=2, border=2, border_color=color)
@@ -78,7 +84,7 @@ def gear(parent, x, y, color):
 
 DOCK_ICONS = {
     "home": mic,
-    "music": note,
+    "messages": envelope,
     "photo": photo,
     "tools": wrench,
     "settings": gear,

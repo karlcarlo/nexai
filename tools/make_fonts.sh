@@ -12,7 +12,7 @@ command -v lv_font_conv >/dev/null || { echo "缺少 lv_font_conv: npm i -g lv_f
 FONT_MED="${2:-${NEXAI_FONT_MED:-}}"
 SYMS="$(tr -d '\n' < tools/charset.txt)"
 mkdir -p demo/assets/fonts
-for s in 14 16 24 48; do
+for s in 14 16; do
   lv_font_conv --font "$FONT" --size "$s" --bpp 4 --format bin --no-compress \
     --symbols "$SYMS" -o "demo/assets/fonts/nexai_$s.bin"
   echo "  -> demo/assets/fonts/nexai_$s.bin"

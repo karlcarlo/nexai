@@ -8,7 +8,7 @@ from app.theme import THEMES
 
 def build(app, scr):
     th = app.theme
-    f14, f16, f24 = fonts.font(14), fonts.font(16), fonts.font(24)
+    f14, f16 = fonts.font(14), fonts.font(16)
     m14, m16 = fonts.mont(14), fonts.mont(16)
 
     kit.bg(scr, th)

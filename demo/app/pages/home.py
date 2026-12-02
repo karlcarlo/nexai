@@ -123,6 +123,7 @@ def build(app, scr):
         476, 336, f14, th.muted)
 
     pet = Pet(app, scr, 562, 104, mood_label=mood)
+    app.pet = pet
 
     # 整张卡可点，点哪儿都算摸头
     hit = kit.box(scr, 348, 56, 428, 320, None, radius=18)

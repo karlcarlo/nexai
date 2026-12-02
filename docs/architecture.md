@@ -77,6 +77,8 @@ UI 线程与后台之间只传纯 dict，不传对象：
 | `audio.state` | worker → UI | `{"playing":true,"title":"…","pos":42}` |
 | `ui.command` | UI → worker | `{"cmd":"play","uri":"http://…"}` |
 | `voice.wake` | worker → UI | `{"word":"小智小智"}` |
+| `msg.in` | 电脑 → 设备（MQTT） | 见 docs/mqtt-messages.md |
+| `msg.ack` | 设备 → 电脑（MQTT） | `{"id":...,"state":"read"}` |
 
 在 MicroPython 内用 `queue`? unix port 没有 `_thread` 以外的队列，demo 阶段用 LVGL timer 轮询共享 dict 即可，
 正式版换成 `/run/nexai/ipc.sock` 上的换行 JSON。
@@ -89,5 +91,5 @@ UI 线程与后台之间只传纯 dict，不传对象：
 | fbdev 双缓冲 | `FBIOPAN_DISPLAY` 在 KMS 模拟层可能不支持，表现为整屏拷贝；已在 LVGL 侧接受，实测帧率待定 |
 | 全屏动画开销 | 主题切换/页面切换若做整屏淡入，需要逐帧重绘 800×480，Pi 3B 上可能掉帧；优先用局部动画 |
 | SDL 窗口装饰 | 桌面会话内调试时窗口带标题栏，不影响真机 kiosk |
-| 语音 / 音乐 / OTA | 尚未开始，见 README 的模块表 |
+| 语音 / 相册 / OTA | 尚未开始，见 README 的模块表 |
 | 触摸校准 | ft5x06 默认 1:1 映射；若某批屏坐标系不同，用 `NEXAI_TOUCH_*` 环境变量或改 `touch.py` 的映射 |

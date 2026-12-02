@@ -12,7 +12,7 @@ def c(v):
 
 def no_scroll(o):
     try:
-        o.clear_flag(lv.obj.FLAG.SCROLLABLE)
+        o.remove_flag(lv.obj.FLAG.SCROLLABLE)
     except Exception:
         pass
     return o
