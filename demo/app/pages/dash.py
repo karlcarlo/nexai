@@ -117,15 +117,16 @@ def build(app, scr):
 
     # ---------- 第二行：磁盘 / 网络 / 系统 ----------
     kit.card(scr, 24, 244, 245, 128, th, radius=16)
-    kit.micro(scr, "DISK", 42, 256, th)
+    kit.micro(scr, "DISK", 42, 254, th)
     disk_rows = []
     for i in range(2):
-        y = 282 + i * 40
+        y = 272 + i * 44
         name = kit.label(scr, "--", 42, y - 2, f16, th.text, w=30)
-        fill = _bar(scr, 74, y + 3, 130, 6, th, 0)
-        pctl = kit.label(scr, "--", 210, y - 2, m14, th.muted, w=44,
+        fill = _bar(scr, 74, y + 4, 112, 6, th, 0)
+        pctl = kit.label(scr, "--", 190, y - 2, m14, th.muted, w=58,
                          align=lv.TEXT_ALIGN.RIGHT)
-        disk_rows.append({"name": name, "fill": fill, "pct": pctl})
+        cap = kit.label(scr, "", 74, y + 20, f14, th.muted, w=174)
+        disk_rows.append({"name": name, "fill": fill, "pct": pctl, "cap": cap})
 
     kit.card(scr, 277, 244, 245, 128, th, radius=16)
     kit.micro(scr, "NETWORK", 295, 256, th)
@@ -218,14 +219,18 @@ def build(app, scr):
         for i, row in enumerate(disk_rows):
             if i < len(d):
                 pct = float(d[i].get("pct") or 0)
+                used_gb = float(d[i].get("used_gb") or 0)
+                total_gb = float(d[i].get("total_gb") or 0)
                 row["name"].set_text(d[i].get("n", "--"))
-                row["fill"].set_width(max(2, int(130 * pct / 100)))
+                row["fill"].set_width(max(2, int(112 * pct / 100)))
                 row["fill"].set_style_bg_color(kit.c(_color(pct, th)), 0)
                 row["pct"].set_text("%.0f%%" % pct)
+                row["cap"].set_text("%.0f GB / %.0f GB" % (used_gb, total_gb))
             else:
                 row["name"].set_text("--")
                 row["fill"].set_width(2)
                 row["pct"].set_text("--")
+                row["cap"].set_text("")
 
         net = m.get("net") or {}
         rx_lab.set_text("RX  " + _fmt_rate(net.get("rx_kbps")))
