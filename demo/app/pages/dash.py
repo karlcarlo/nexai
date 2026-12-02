@@ -10,12 +10,13 @@ from app import kit, fonts
 STALE_SEC = 15  # 超过这么久没数据就显示"离线"
 
 
-def _color(pct, th):
+def _color(pct, th, base=None):
+    """超阈值用告警色，否则用这条指标自己的身份色（默认 accent2）。"""
     if pct >= 85:
         return th.danger
     if pct >= 60:
         return th.warn
-    return th.accent2
+    return base if base is not None else th.accent2
 
 
 def _gauge(parent, x, y, size, th):
@@ -97,17 +98,22 @@ def build(app, scr):
                          align=lv.TEXT_ALIGN.RIGHT)
 
     refs = {}
-    for key, x, title in (("cpu", 24, "CPU"), ("mem", 277, "MEMORY"),
-                          ("gpu", 530, "GPU")):
+    series = (("cpu", 24, "CPU", th.accent), ("mem", 277, "MEMORY", th.accent2),
+              ("gpu", 530, "GPU", th.accent3))
+    for key, x, title, sc in series:
         kit.card(scr, x, 100, 245, 128, th, radius=16)
-        kit.micro(scr, title, x + 16, 110, th)
-        arc = _gauge(scr, x + 14, 128, 66, th)
-        val = kit.label(scr, "--", x + 92, 124, m24, th.text)
-        sub = kit.label(scr, "--", x + 92, 158, f14, th.muted, w=140)
-        extra = kit.label(scr, "", x + 92, 180, f14, th.dim, w=140)
-        spark, ser = _spark(scr, x + 14, 202, 217, 16, th.accent2)
+        kit.dot(scr, x + 16, 116, 6, sc)
+        kit.micro(scr, title, x + 28, 110, th)
+        avg = kit.label(scr, "", x + 150, 110, m14, th.dim, w=79,
+                        align=lv.TEXT_ALIGN.RIGHT)
+        arc = _gauge(scr, x + 14, 128, 60, th)
+        val = kit.label(scr, "--", x + 86, 122, m24, th.text)
+        sub = kit.label(scr, "--", x + 86, 156, f14, th.muted, w=146)
+        extra = kit.label(scr, "", x + 86, 178, f14, th.dim, w=146)
+        spark, ser = _spark(scr, x + 14, 200, 217, 18, sc)
+        kit.hline(scr, x + 14, 219, 217, th.line_soft)
         refs[key] = {"arc": arc, "val": val, "sub": sub, "extra": extra,
-                     "spark": spark, "ser": ser, "n": 0}
+                     "spark": spark, "ser": ser, "n": 0, "avg": avg, "sc": sc}
 
     # ---------- 第二行：磁盘 / 网络 / 系统 ----------
     kit.card(scr, 24, 244, 245, 128, th, radius=16)
@@ -158,7 +164,11 @@ def build(app, scr):
         ch = ref["spark"]
         ch.set_axis_range(lv.chart.AXIS.PRIMARY_Y, lo, hi)
         ch.set_series_values(ref["ser"], [int(v) for v in hist], n)
-        ch.set_series_color(ref["ser"], kit.c(_color(hist[-1], th_now)))
+        ch.set_series_color(ref["ser"], kit.c(_color(hist[-1], th_now, ref["sc"])))
+        total = 0.0
+        for v in hist:
+            total += v
+        ref["avg"].set_text("AVG %.0f%%" % (total / n))
 
     def refresh(m=None):
         m = app.metrics if m is None else m
@@ -172,7 +182,8 @@ def build(app, scr):
         cpu = m.get("cpu") or {}
         p = float(cpu.get("pct") or 0)
         refs["cpu"]["arc"].set_value(int(p))
-        refs["cpu"]["arc"].set_style_arc_color(kit.c(_color(p, th)), lv.PART.INDICATOR)
+        refs["cpu"]["arc"].set_style_arc_color(
+            kit.c(_color(p, th, refs["cpu"]["sc"])), lv.PART.INDICATOR)
         refs["cpu"]["val"].set_text("%.0f%%" % p)
         refs["cpu"]["sub"].set_text("%d 核" % (cpu.get("cores") or 0))
         refs["cpu"]["extra"].set_text("%.1f GHz" % ((cpu.get("freq") or 0) / 1000.0))
@@ -180,7 +191,8 @@ def build(app, scr):
         mem = m.get("mem") or {}
         p = float(mem.get("pct") or 0)
         refs["mem"]["arc"].set_value(int(p))
-        refs["mem"]["arc"].set_style_arc_color(kit.c(_color(p, th)), lv.PART.INDICATOR)
+        refs["mem"]["arc"].set_style_arc_color(
+            kit.c(_color(p, th, refs["mem"]["sc"])), lv.PART.INDICATOR)
         refs["mem"]["val"].set_text("%.0f%%" % p)
         refs["mem"]["sub"].set_text("%s / %s" % (
             _fmt_gb(mem.get("used_mb")), _fmt_gb(mem.get("total_mb"))))
@@ -189,7 +201,8 @@ def build(app, scr):
         gpu = m.get("gpu") or {}
         p = float(gpu.get("pct") or 0)
         refs["gpu"]["arc"].set_value(int(p))
-        refs["gpu"]["arc"].set_style_arc_color(kit.c(_color(p, th)), lv.PART.INDICATOR)
+        refs["gpu"]["arc"].set_style_arc_color(
+            kit.c(_color(p, th, refs["gpu"]["sc"])), lv.PART.INDICATOR)
         refs["gpu"]["val"].set_text("%.0f%%" % p if gpu else "--")
         name = str(gpu.get("name", ""))
         for junk in ("NVIDIA ", "GeForce ", " Laptop GPU", " Laptop"):
