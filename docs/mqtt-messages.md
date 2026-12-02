@@ -88,23 +88,29 @@ demo/app/
   app.py             # 改：Dock 音乐→消息、角标、push_message()、tick 内消费
 ```
 
-### 3.2 线程模型（关键约束：只有 UI 线程碰 LVGL）
+### 3.2 线程模型：**不用线程，UI tick 内非阻塞轮询**
+
+第一版按“工作线程 + 队列”实现，实测**直接段错误**：这套 lv_micropython 固件编译时是
+`MICROPY_PY_THREAD=1` 但 `MICROPY_PY_THREAD_GIL=0`，两个线程同时执行字节码会破坏内存。
+改成同步轮询后稳定：
 
 ```
-   ┌──────────── 工作线程 ────────────┐        ┌──────── UI 线程（event_loop）───────┐
-   │ umqtt.simple 循环：               │        │ 每 40ms tick：                      │
-   │  connect → subscribe(qos1)       │  list  │  pending = self._pending           │
-   │  while True:                     │ ─────► │  逐条 入库/去重 → 更新角标            │
-   │    msg = wait_msg(timeout=1s)    │ 追加   │  若在消息页 → 局部刷新列表            │
-   │    pending.append(parsed)        │        │  若不在 → toast / 横幅               │
-   │  异常 → 指数退避重连               │        │  （只有这里调用 lv.*）               │
-   └──────────────────────────────────┘        └─────────────────────────────────────┘
+   UI 线程（event_loop，40ms tick）
+     └─ Bridge.poll()
+          ├─ 未连接：到期就 connect（失败 → 指数退避 2s…60s）
+          └─ 已连接：check_msg()（非阻塞）
+                     flush()  把 UI 线程排队的 status 发出去
+                     每 25s 发一次 PINGREQ
 ```
 
-- `_thread` 与 `socket` 在当前固件里都可用（已实测）
-- 依赖 `umqtt.simple`，从 `lib/micropython-lib/micropython/umqtt.simple` 复制进 `demo/vendor/umqtt/`，不重新编译固件
-- 断线重连：2s→4s→8s→…→60s 封顶；重连成功后重新订阅并重发 `status`
-- 收包超时用 `socket` 的 `settimeout` + `wait_msg`，单次阻塞上限 1s，不会卡住 UI
+- **connect 不会卡界面**：broker 与 UI 同机，失败是瞬时 `ECONNREFUSED`
+- `umqtt.simple.check_msg()` 本身就把 socket 设为非阻塞，无数据返回 `None`
+- 依赖 `umqtt.simple`，从 `lib/micropython-lib/micropython/umqtt.simple` 复制进 `demo/vendor/umqtt/`，不重编固件
+- 断线：`check_msg()` 抛异常 → 标记断线、2s 后重连；实测 broker 重启后 **2 秒**重连成功
+- 发送队列上限 20 条，断线期间的 status 不会无限堆积
+
+> 结论：等以后 FastAPI 配置进程落地（ADR-2），MQTT 可以搬进那个进程，UI 只读 IPC；
+> 在那之前，“同机 broker + 同步轮询”是这套固件上最稳的形态。
 
 ### 3.3 存储与去重
 
@@ -124,6 +130,14 @@ demo/app/
 ```
 
 `host` 默认 `127.0.0.1`（broker 同机）。开机由 systemd 起 mosquitto，UI 服务 `After=mosquitto.service`。
+
+### 3.5 字体：动态文本必须用大字符集
+
+UI 文案的字体是“按源码字符集裁剪”的（约 60KB/档），但消息内容是**任意汉字**，
+第一版就出现了「远程推送测试」的“远”显示成方框。
+
+因此消息标题/正文/提示条改用 `content_16.bin`：**GB2312 一级字库 3755 字 + ASCII + 常用标点**，
+16px、bpp4、500KB。实测加载后 LVGL 堆从 0.9MB 增到 2.05MB，MicroPython GC 仍余 628KB，运行稳定。
 
 ## 4. 电脑端
 
@@ -182,9 +196,9 @@ mosquitto_sub -h 192.168.31.181 -t 'nexai/rasp3b/#' -v
 
 | 阶段 | 内容 | 产出 | 预估 |
 |---|---|---|---|
-| P1 | broker + 设备端 mqtt 线程 + status/LWT + 重连 | `mosquitto_pub` 能在日志里看到消息 | 0.5 天 |
-| P2 | 消息存储 + 列表页 + 角标 + toast + 落盘 | 端到端可用 | 0.5 天 |
-| P3 | 电脑端 publisher CLI + 构建/日历/告警三个触发源 | 日常真正在用的推送 | 0.5 天 |
+| P1 | broker + 设备端 mqtt（同步轮询）+ status/LWT + 重连 | ✅ 已完成 | — |
+| P2 | 消息存储 + 列表页 + 角标 + toast + 落盘 | ✅ 已完成 | — |
+| P3 | 电脑端 publisher CLI `pc/nexai_push.py`（零依赖，标准库 MQTT 3.1.1） | ✅ 已随仓库提供；触发源待接 | 0.5 天 |
 | P4（可选） | ack 回执、免打扰、`cmd` 远程控制、语音播报 | 双向闭环 | 1 天 |
 
 ## 8. 风险与对策
@@ -198,7 +212,15 @@ mosquitto_sub -h 192.168.31.181 -t 'nexai/rasp3b/#' -v
 | broker 无鉴权（局域网） | 默认仅监听局域网；后续加 `allow_anonymous false` + 设备级用户名 |
 | 私密内容上屏 | 免打扰 + `source` 黑名单；敏感源只在列表显示标题 |
 
-## 9. 本期已做的 UI 部分
+## 9. 本期已完成（P1+P2）
+
+- Pi 上 mosquitto：`/etc/mosquitto/conf.d/nexai.conf`（`listener 1883 0.0.0.0`、`allow_anonymous true`、`max_queued_messages 100`）
+- 设备端 `app/mqtt_client.py`：同步轮询、QoS1 订阅、retained status + LWT、2s 重连
+- 消息入库/去重/TTL/落盘/角标/提示条全部打通，字体换用 3755 字内容字体
+- 电脑端 `pc/nexai_push.py`：零依赖发布器，可在 Windows/macOS/Linux 直接用
+- 实测：本机 `mosquitto_pub` 通、跨机（开发机 → Pi）通、broker 重启 2s 自动重连、LWT 生效
+
+## 10. 本期已做的 UI 部分
 
 - Dock 的「音乐」已替换为「消息」，信封图标，未读角标
 - 消息列表页 + 空状态 + 分级配色已就绪，接上 MQTT 即可显示真实数据

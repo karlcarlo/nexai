@@ -34,6 +34,7 @@ def _rel(ts):
 def build(app, scr):
     th = app.theme
     f14, f16 = fonts.font(14), fonts.font(16)
+    c16 = fonts.content(16)   # 正文/标题：覆盖任意汉字
 
     kit.bg(scr, th)
     kit.grid(scr, th, 40, 0, 0, 800, 480)
@@ -90,8 +91,8 @@ def build(app, scr):
             kit.box(row, 1, 10, 3, 42, color, radius=2)
             if not m.get("read"):
                 kit.dot(row, 18, 27, 8, th.accent)
-            kit.label(row, m.get("title", ""), 40, 9, fonts.med(16), th.text, w=520)
-            kit.label(row, m.get("body", ""), 40, 34, f14, th.muted, w=520)
+            kit.label(row, m.get("title", ""), 40, 9, c16, th.text, w=520)
+            kit.label(row, m.get("body", ""), 40, 34, c16, th.muted, w=520)
             kit.label(row, _rel(m.get("ts", 0)), 588, 9, f14, th.dim, w=148,
                       align=lv.TEXT_ALIGN.RIGHT)
             src = m.get("source", "system")

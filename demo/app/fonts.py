@@ -60,6 +60,11 @@ def med(size):
     return _load("nexaib", size)
 
 
+def content(size=16):
+    """消息正文用的大字符集字体（GB2312 一级 3755 字），可显示任意推送内容。"""
+    return _load("content", size)
+
+
 def mont(size):
     """内置 Montserrat，用于数字/英文，观感比黑体更利落。"""
     return getattr(lv, "font_montserrat_%d" % size)

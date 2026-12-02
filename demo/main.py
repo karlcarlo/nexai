@@ -35,6 +35,17 @@ def main():
     fonts.preload()
     app = App(d)
 
+    # MQTT：接收电脑端推送（NEXAI_MQTT=0 可关闭）
+    if os.getenv("NEXAI_MQTT") != "0":
+        try:
+            from app.mqtt_client import Bridge
+            bridge = Bridge(app.push_message)
+            app.bridge = bridge
+            bridge.set_unread(app.store.unread())
+            bridge.start()
+        except Exception as e:
+            print("mqtt init failed:", e)
+
     # 无 MQTT 时也能验证收消息链路：定时注入一条测试消息
     test = os.getenv("NEXAI_PUSH_TEST")
     if test:

@@ -18,6 +18,12 @@ for s in 14 16; do
   echo "  -> demo/assets/fonts/nexai_$s.bin"
 done
 
+# 消息正文：GB2312 一级字库（3755 字），覆盖任意推送内容
+CONTENT_SYMS="$(tr -d '\n' < tools/charset_content.txt)"
+lv_font_conv --font "$FONT" --size 16 --bpp 4 --format bin --no-compress \
+  --symbols "$CONTENT_SYMS" -o demo/assets/fonts/content_16.bin
+echo "  -> demo/assets/fonts/content_16.bin"
+
 # 中黑（Medium）字重：只做标题用到的 16/24
 if [ -n "$FONT_MED" ] && [ -f "$FONT_MED" ]; then
   for s in 16 24; do

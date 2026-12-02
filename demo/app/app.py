@@ -50,6 +50,7 @@ class App:
         self._badges = []
         self.msg_refresh = None
         self.pet = None
+        self.bridge = None
         if os.getenv("NEXAI_DEMO_MSGS") and not self.store.items:
             self._seed_demo_messages()
 
@@ -210,7 +211,7 @@ class App:
         scr = self.screens[self.page]
         box = kit.box(scr, 0, 0, 320, 46, bg=th.panel_hi, radius=23,
                       border=1, border_color=th.line)
-        kit.label(box, text, 0, 14, fonts.font(16), th.text, w=320,
+        kit.label(box, text, 0, 14, fonts.content(16), th.text, w=320,
                   align=lv.TEXT_ALIGN.CENTER)
         box.align(lv.ALIGN.BOTTOM_MID, 0, -112)
         self._toast = box
@@ -276,6 +277,11 @@ class App:
                     badge.add_flag(lv.obj.FLAG.HIDDEN)
             except Exception:
                 pass
+        if self.bridge is not None:
+            try:
+                self.bridge.set_unread(n)
+            except Exception:
+                pass
 
     def _seed_demo_messages(self):
         now = int(time.time())
@@ -323,6 +329,11 @@ class App:
 
     def _on_tick(self, t):
         self._drain_messages()
+        if self.bridge is not None:
+            try:
+                self.bridge.poll()
+            except Exception as e:
+                print("mqtt poll err:", e)
         now = time.ticks_ms()
         dt = time.ticks_diff(now, self._tick_prev)
         self._tick_prev = now

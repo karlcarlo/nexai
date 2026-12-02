@@ -17,7 +17,7 @@
 |---|---|
 | ![tools](docs/screenshots/tools.png) | ![settings](docs/screenshots/settings.png) |
 
-| 消息中心 | 空状态 |
+| 消息中心（真实 MQTT 消息） | 空状态 |
 |---|---|
 | ![messages](docs/screenshots/messages.png) | ![empty](docs/screenshots/messages-empty.png) |
 
@@ -43,7 +43,7 @@
 | 设置页：主题 / 音量 / 唤醒开关 | ✅ demo 级 |
 | 中文字体子集（16/24/48，约 480KB） | ✅ |
 | 真机 kiosk 自启（systemd + 关闭桌面会话） | ✅ 已装，重启后直接进桌宠 |
-| 消息中心（MQTT 接收电脑端推送） | ✅ UI 完成，传输层待接 |
+| 消息中心（MQTT 接收电脑端推送） | ✅ 已接通（broker 在 Pi + 零依赖发布器） |
 | 语音、相册、游戏、Web 配置、OTA | ⏳ 未开始 |
 
 ## 真机实测（Pi 3B / 800×480 / fbdev）
@@ -76,6 +76,7 @@ demo/            运行在设备上的 MicroPython 应用
   app/pages/       主页 / 工具 / 设置
   vendor/          lv_utils + lv_timer（从 lv_micropython 复制）
   assets/fonts/    LVGL binfont 子集字体
+pc/               电脑端发布器 nexai_push.py（零依赖 MQTT）
 tools/            charset.txt + make_fonts.sh（字体子集化）+ virtual_touch.py
 deploy/           同步 / 运行 / 抓帧脚本
 docs/             架构、构建记录、界面规范、截图
@@ -156,3 +157,21 @@ npm i -g lv_font_conv
 
 UI 侧预留了接口：工作线程调用 `app.push_message(dict)`，UI 线程在 40ms tick 内消费并刷新。
 无 MQTT 时可用 `NEXAI_PUSH_TEST=2500` 注入一条测试消息验证链路，`NEXAI_DEMO_MSGS=1` 可填充三条示例数据。
+
+## 消息中心（已接通 MQTT）
+
+Pi 上跑 mosquitto 作为 broker，电脑端任何脚本用 `pc/nexai_push.py` 推一条消息即可：
+
+```bash
+python3 pc/nexai_push.py --host 192.168.31.181 \
+    --title "构建完成" --body "耗时 2m13s" --level info --source build
+
+# 也可以当库用
+python3 -c "from pc.nexai_push import push; push('磁盘告警','C 盘剩余 6%', level='urgent', source='system')"
+```
+
+- 设备端订阅 `nexai/rasp3b/msg/in`（QoS1），保留 `nexai/rasp3b/status`（retained + LWT）
+- 断线自动重连（2s 起，指数退避到 60s），消息落盘 `~/.config/nexai/messages.json`
+- 未读角标、分级提示（info/warn/urgent）、进入列表即已读
+- 消息正文用 GB2312 一级字库（3755 字）字体，任意推送内容都能显示
+- 关掉 MQTT：`NEXAI_MQTT=0`；改 broker 地址：`~/.config/nexai/config.json` 或 `NEXAI_MQTT_HOST`
