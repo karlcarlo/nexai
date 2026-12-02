@@ -1,5 +1,5 @@
-# 仪表盘：显示 Windows 端的运行参数（CPU / 内存 / GPU / 磁盘 / 网络 / 系统）。
-# 数据由电脑端 pc/metrics.py 每 3 秒经 MQTT 推到 nexai/<dev>/metrics。
+# 仪表盘：Windows 端运行参数（CPU / 内存 / GPU / 磁盘 / 网络 / 系统）+ 5 分钟历史曲线。
+# 数据来源：电脑端 pc/metrics.py 每 3 秒经 MQTT 推到 nexai/<dev>/metrics。
 
 import time
 
@@ -19,6 +19,7 @@ def _color(pct, th):
 
 
 def _gauge(parent, x, y, size, th):
+    """只画弧，数值放在弧右边，给曲线留空间。"""
     arc = lv.arc(parent)
     arc.set_size(size, size)
     arc.set_pos(x, y)
@@ -32,16 +33,34 @@ def _gauge(parent, x, y, size, th):
     arc.set_style_arc_color(kit.c(th.accent2), lv.PART.INDICATOR)
     arc.set_style_pad_all(0, lv.PART.KNOB)
     arc.set_style_bg_opa(lv.OPA.TRANSP, lv.PART.KNOB)
-    lab = kit.label(arc, "--", 0, size // 2 - 13, fonts.mont(24), th.text,
-                    w=size, align=lv.TEXT_ALIGN.CENTER)
-    return arc, lab
+    return arc
+
+
+def _spark(parent, x, y, w, h, color):
+    """迷你折线：无背景、无网格、无点，只留 2px 线。"""
+    ch = lv.chart(parent)
+    ch.set_size(w, h)
+    ch.set_pos(x, y)
+    ch.set_type(lv.chart.TYPE.LINE)
+    ch.set_point_count(2)
+    ch.set_axis_range(lv.chart.AXIS.PRIMARY_Y, 0, 100)
+    ch.set_div_line_count(0, 0)
+    ch.set_style_bg_opa(lv.OPA.TRANSP, 0)
+    ch.set_style_border_width(0, 0)
+    ch.set_style_pad_all(0, 0)
+    ch.set_style_radius(0, 0)
+    ch.set_style_line_width(0, lv.PART.MAIN)      # 隐藏网格线
+    ch.set_style_line_width(2, lv.PART.ITEMS)     # 曲线粗细
+    ch.set_style_width(0, lv.PART.ITEMS)          # 隐藏数据点
+    ch.set_style_height(0, lv.PART.ITEMS)
+    ser = ch.add_series(lv.color_hex(color), lv.chart.AXIS.PRIMARY_Y)
+    return ch, ser
 
 
 def _bar(parent, x, y, w, h, th, pct):
     kit.box(parent, x, y, w, h, th.line, radius=h // 2)
-    fill = kit.box(parent, x, y, max(2, int(w * pct / 100)), h,
+    return kit.box(parent, x, y, max(2, int(w * pct / 100)), h,
                    _color(pct, th), radius=h // 2)
-    return fill
 
 
 def _fmt_rate(kbps):
@@ -63,7 +82,7 @@ def _fmt_gb(mb):
 def build(app, scr):
     th = app.theme
     f14, f16 = fonts.font(14), fonts.font(16)
-    m14, m16 = fonts.mont(14), fonts.mont(16)
+    m14, m16, m24 = fonts.mont(14), fonts.mont(16), fonts.mont(24)
 
     kit.bg(scr, th)
     kit.grid(scr, th, 40, 0, 0, 800, 480)
@@ -78,22 +97,17 @@ def build(app, scr):
                          align=lv.TEXT_ALIGN.RIGHT)
 
     refs = {}
-
-    # ---------- 第一行：CPU / 内存 / GPU ----------
-    cards = (
-        ("cpu", 24, "CPU"),
-        ("mem", 277, "MEMORY"),
-        ("gpu", 530, "GPU"),
-    )
-    for key, x, title in cards:
+    for key, x, title in (("cpu", 24, "CPU"), ("mem", 277, "MEMORY"),
+                          ("gpu", 530, "GPU")):
         kit.card(scr, x, 100, 245, 128, th, radius=16)
-        kit.micro(scr, title, x + 18, 112, th)
-        if key == "mem":
-            pass  # 标题已是中文，不再叠一层拉丁标签
-        arc, val = _gauge(scr, x + 16, 136, 76, th)
-        sub = kit.label(scr, "--", x + 100, 152, f14, th.muted, w=132)
-        extra = kit.label(scr, "", x + 100, 176, f14, th.dim, w=132)
-        refs[key] = {"arc": arc, "val": val, "sub": sub, "extra": extra}
+        kit.micro(scr, title, x + 16, 110, th)
+        arc = _gauge(scr, x + 14, 128, 66, th)
+        val = kit.label(scr, "--", x + 92, 124, m24, th.text)
+        sub = kit.label(scr, "--", x + 92, 158, f14, th.muted, w=140)
+        extra = kit.label(scr, "", x + 92, 180, f14, th.dim, w=140)
+        spark, ser = _spark(scr, x + 14, 202, 217, 16, th.accent2)
+        refs[key] = {"arc": arc, "val": val, "sub": sub, "extra": extra,
+                     "spark": spark, "ser": ser, "n": 0}
 
     # ---------- 第二行：磁盘 / 网络 / 系统 ----------
     kit.card(scr, 24, 244, 245, 128, th, radius=16)
@@ -120,12 +134,40 @@ def build(app, scr):
     os_lab = kit.label(scr, "", 548, 328, m14, th.dim, w=210)
 
     # ---------- 刷新 ----------
+
+    def _draw_spark(key, th_now):
+        hist = app.history.get(key)
+        ref = refs[key]
+        n = len(hist)
+        if n < 2:
+            return
+        if n != ref["n"]:
+            ref["spark"].set_point_count(n)
+            ref["n"] = n
+        # 自适应量程：固定 0-100 时曲线几乎是一条直线，看不出波动
+        lo, hi = min(hist), max(hist)
+        span = hi - lo
+        if span < 8:                      # 波动太小就别放大噪声
+            mid = (lo + hi) / 2.0
+            lo, hi = mid - 4, mid + 4
+        pad = (hi - lo) * 0.15
+        lo = max(0, int(lo - pad))
+        hi = min(100, int(hi + pad) + 1)
+        if hi - lo < 4:
+            hi = lo + 4
+        ch = ref["spark"]
+        ch.set_axis_range(lv.chart.AXIS.PRIMARY_Y, lo, hi)
+        ch.set_series_values(ref["ser"], [int(v) for v in hist], n)
+        ch.set_series_color(ref["ser"], kit.c(_color(hist[-1], th_now)))
+
     def refresh(m=None):
         m = app.metrics if m is None else m
+        for key in ("cpu", "mem", "gpu"):
+            _draw_spark(key, th)
         if not m:
             host_lab.set_text("等待数据")
             return
-        host_lab.set_text(str(m.get("host", ""))[:14])
+        host_lab.set_text(str(m.get("host", ""))[:16])
 
         cpu = m.get("cpu") or {}
         p = float(cpu.get("pct") or 0)
@@ -142,6 +184,7 @@ def build(app, scr):
         refs["mem"]["val"].set_text("%.0f%%" % p)
         refs["mem"]["sub"].set_text("%s / %s" % (
             _fmt_gb(mem.get("used_mb")), _fmt_gb(mem.get("total_mb"))))
+        refs["mem"]["extra"].set_text("")
 
         gpu = m.get("gpu") or {}
         p = float(gpu.get("pct") or 0)
@@ -156,10 +199,10 @@ def build(app, scr):
             refs["gpu"]["extra"].set_text("%s · %d°C" % (
                 _fmt_gb(gpu.get("mem_used_mb")), gpu.get("temp") or 0))
         else:
-            refs["gpu"]["extra"].set_text("--")
+            refs["gpu"]["extra"].set_text("")
 
+        d = m.get("disk") or []
         for i, row in enumerate(disk_rows):
-            d = (m.get("disk") or [])
             if i < len(d):
                 pct = float(d[i].get("pct") or 0)
                 row["name"].set_text(d[i].get("n", "--"))
@@ -181,8 +224,8 @@ def build(app, scr):
         up_lab.set_text("运行 %d 小时 %d 分" % (up // 3600, (up % 3600) // 60))
         b = m.get("batt") or {}
         if b:
-            batt_lab.set_text("电池 %d%% · %s" % (b.get("pct", 0),
-                                                "已插电" if b.get("plugged") else "放电中"))
+            batt_lab.set_text("电池 %d%% · %s" % (
+                b.get("pct", 0), "已插电" if b.get("plugged") else "放电中"))
         else:
             batt_lab.set_text("")
         os_lab.set_text(str(m.get("os", ""))[:16])

@@ -7,6 +7,7 @@ import lvgl as lv
 
 from app import kit, fonts, icons
 from app import messages as msgstore
+from app.history import History
 from app.state import State
 from app.theme import THEMES, theme_by_key
 from app.pages import home, tools, settings
@@ -49,6 +50,7 @@ class App:
         self.msg_refresh = None
         self.metrics = None
         self.metrics_refresh = None
+        self.history = History()
         self.pet = None
         self.bridge = None
         if os.getenv("NEXAI_DEMO_MSGS") and not self.store.items:
@@ -236,6 +238,10 @@ class App:
     def on_metrics(self, data):
         """电脑端每 3 秒推一次；在 UI 线程（bridge.poll 内）回调。"""
         self.metrics = data
+        try:
+            self.history.push(data)
+        except Exception as e:
+            print("history push err:", e)
         if self.metrics_refresh is not None:
             try:
                 self.metrics_refresh(data)
