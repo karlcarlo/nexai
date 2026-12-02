@@ -87,7 +87,7 @@ def build(app, scr):
     # ---------- 关于 ----------
     kit.card(scr, 408, 252, 368, 112, th, radius=16)
     kit.micro(scr, "ABOUT", 428, 266, th)
-    kit.label(scr, "小智桌宠 · v0.2 demo", 428, 286, f16, th.text)
+    kit.label(scr, "小智桌宠 · v0.4 demo", 428, 286, f16, th.text)
     kit.micro(scr, "RASPBERRY PI 3B / 800x480", 428, 314, th, color=th.muted)
     kit.micro(scr, "LVGL 9 + MICROPYTHON", 428, 334, th, color=th.muted)
 
