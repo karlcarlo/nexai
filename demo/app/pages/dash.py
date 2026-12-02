@@ -58,6 +58,15 @@ def _spark(parent, x, y, w, h, color):
     return ch, ser
 
 
+def _free_color(free_pct, th):
+    """剩余空间越少越危险：<10% 红、<25% 琥珀，否则青。"""
+    if free_pct < 10:
+        return th.danger
+    if free_pct < 25:
+        return th.warn
+    return th.accent2
+
+
 def _bar(parent, x, y, w, h, th, pct):
     kit.box(parent, x, y, w, h, th.line, radius=h // 2)
     return kit.box(parent, x, y, max(2, int(w * pct / 100)), h,
@@ -117,15 +126,17 @@ def build(app, scr):
 
     # ---------- 第二行：磁盘 / 网络 / 系统 ----------
     kit.card(scr, 24, 244, 245, 128, th, radius=16)
-    kit.micro(scr, "DISK", 42, 256, th)
+    kit.micro(scr, "DISK", 42, 254, th)
     disk_rows = []
     for i in range(2):
-        y = 282 + i * 40
+        y = 274 + i * 32
         name = kit.label(scr, "--", 42, y - 2, f16, th.text, w=30)
-        fill = _bar(scr, 74, y + 3, 130, 6, th, 0)
-        pctl = kit.label(scr, "--", 210, y - 2, m14, th.muted, w=44,
+        kit.box(scr, 74, y + 3, 100, 6, th.line, radius=3)
+        fill = kit.box(scr, 74, y + 3, 2, 6, th.accent2, radius=3)
+        pctl = kit.label(scr, "--", 182, y - 2, f14, th.muted, w=66,
                          align=lv.TEXT_ALIGN.RIGHT)
         disk_rows.append({"name": name, "fill": fill, "pct": pctl})
+    disk_sum = kit.label(scr, "", 42, 338, f14, th.dim, w=206)
 
     kit.card(scr, 277, 244, 245, 128, th, radius=16)
     kit.micro(scr, "NETWORK", 295, 256, th)
@@ -215,17 +226,28 @@ def build(app, scr):
             refs["gpu"]["extra"].set_text("")
 
         d = m.get("disk") or []
+        free_total = 0.0
+        size_total = 0.0
         for i, row in enumerate(disk_rows):
             if i < len(d):
-                pct = float(d[i].get("pct") or 0)
+                total_gb = float(d[i].get("total_gb") or 0)
+                used_gb = float(d[i].get("used_gb") or 0)
+                free_gb = max(0.0, total_gb - used_gb)
+                free_pct = (free_gb * 100.0 / total_gb) if total_gb else 0.0
+                free_total += free_gb
+                size_total += total_gb
                 row["name"].set_text(d[i].get("n", "--"))
-                row["fill"].set_width(max(2, int(130 * pct / 100)))
-                row["fill"].set_style_bg_color(kit.c(_color(pct, th)), 0)
-                row["pct"].set_text("%.0f%%" % pct)
+                row["fill"].set_width(max(2, int(100 * free_pct / 100)))
+                row["fill"].set_style_bg_color(kit.c(_free_color(free_pct, th)), 0)
+                row["pct"].set_text("剩 %.0f%%" % free_pct)
             else:
                 row["name"].set_text("--")
                 row["fill"].set_width(2)
                 row["pct"].set_text("--")
+        if size_total:
+            disk_sum.set_text("合计剩余 %.0f GB / %.0f GB" % (free_total, size_total))
+        else:
+            disk_sum.set_text("")
 
         net = m.get("net") or {}
         rx_lab.set_text("RX  " + _fmt_rate(net.get("rx_kbps")))
