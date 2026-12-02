@@ -142,6 +142,9 @@ def run_once(args):
                 continue
         fired.add(i)
 
+    if args.dry_run:
+        return 0  # dry-run 不落状态，避免把当天真实提醒吞掉
+
     state[today] = sorted(fired)
     # 只保留最近 7 天，避免状态文件无限增长
     if len(state) > 8:

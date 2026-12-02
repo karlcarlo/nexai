@@ -213,8 +213,10 @@ def run_once(args):
             except Exception as e:  # noqa: BLE001
                 print("推送失败: %s" % e, file=sys.stderr)
                 continue
-        state[key] = now
-    save_state(state)
+        if not args.dry_run:
+            state[key] = now
+    if not args.dry_run:
+        save_state(state)
     return 0
 
 
