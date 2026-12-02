@@ -82,9 +82,18 @@ def gear(parent, x, y, color):
     _stroke(parent, x, y, [(16, 9), (18, 9)], 2, color)
 
 
+def gauge(parent, x, y, color):
+    """仪表盘：表圈 + 指针 + 轴心。"""
+    kit.box(parent, x + 2, y + 3, 13, 13, None, radius=7,
+            border=2, border_color=color)
+    _stroke(parent, x, y, [(8.5, 9.5), (12, 5.5)], 2, color)
+    kit.dot(parent, x + 7, y + 8, 3, color)
+
+
 DOCK_ICONS = {
     "home": mic,
     "messages": envelope,
+    "dash": gauge,
     "photo": photo,
     "tools": wrench,
     "settings": gear,

@@ -39,7 +39,7 @@ def main():
     if os.getenv("NEXAI_MQTT") != "0":
         try:
             from app.mqtt_client import Bridge
-            bridge = Bridge(app.push_message)
+            bridge = Bridge(app.push_message, on_metrics=app.on_metrics)
             app.bridge = bridge
             bridge.set_unread(app.store.unread())
             bridge.start()

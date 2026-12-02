@@ -34,6 +34,7 @@ Mosquitto 版本：Raspberry Pi OS 仓库里的 `2.0.21`，`apt install mosquitt
 | `nexai/rasp3b/msg/ack` | 设备 → 电脑 | 1 | 否 | 已显示 / 已读 / 已忽略回执 |
 | `nexai/rasp3b/status` | 设备 → 电脑 | 1 | 是 | 在线状态、版本、IP、未读数（LWT 兜底） |
 | `nexai/rasp3b/dnd` | 双向 | 1 | 是 | 免打扰开关（设备被点开关时发布，电脑也可远程改） |
+| `nexai/rasp3b/metrics` | 电脑 → 设备 | 0 | 是 | 仪表盘指标，每 3s 一条（见 §2.4） |
 | `nexai/rasp3b/cmd` | 电脑 → 设备 | 1 | 否 | 远程指令（清空、切主题、说一句话），可选 |
 
 ### 2.1 消息载荷
@@ -65,6 +66,21 @@ Mosquitto 版本：Raspberry Pi OS 仓库里的 `2.0.21`，`apt install mosquitt
 ```
 
 LWT（遗嘱）预置为 `{"online": false}`，设备掉线后电脑端立刻能看到。
+
+### 2.4 指标载荷（`metrics`）
+
+```json
+{"ts":1764690000,"host":"Y7000P-IRX9","os":"Windows",
+ "cpu":{"pct":18.8,"cores":28,"freq":2100,"name":"..."},
+ "mem":{"pct":48.1,"used_mb":31425,"total_mb":65311},
+ "disk":[{"n":"C:","used_gb":846.3,"total_gb":951.6,"pct":88.9}],
+ "gpu":{"name":"NVIDIA GeForce RTX 4070 Laptop GPU","pct":35,"mem_used_mb":7663,"mem_total_mb":8188,"temp":49},
+ "net":{"rx_kbps":1500.0,"tx_kbps":69.0,"link_mbps":4294},
+ "uptime_s":11445,"batt":{"pct":79,"plugged":true}}
+```
+
+QoS 0 + retained（丢一两帧无所谓，retained 让刚开机的设备立刻有值）。
+设备端超过 **15 秒**没新数据就把数值判为离线（右上角显示"离线 Ns"）。
 
 ### 2.3 分级行为
 

@@ -1,0 +1,270 @@
+#!/usr/bin/env python3
+"""采集 Windows 运行指标，经 MQTT 推到桌宠仪表盘。
+
+一次采样包含：CPU（占用/频率/核心）、内存、磁盘各分区、GPU（nvidia-smi）、
+网络收发速率、CPU/GPU 温度、开机时长、电池（笔记本）。
+
+用法：
+    python metrics.py --once --dry-run     # 采样一次，打印 JSON
+    python metrics.py --once               # 采样一次并推送
+    python metrics.py --loop               # 常驻，默认每 3 秒推送
+    python metrics.py --loop --interval 2
+"""
+
+import argparse
+import json
+import os
+import platform
+import socket
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from nexai_push import MqttPublisher, DEFAULT_HOST, DEFAULT_PORT, DEFAULT_DEVICE  # noqa: E402
+
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+except Exception:  # noqa: BLE001
+    pass
+
+try:
+    import psutil
+except ImportError:  # 纯标准库兜底
+    psutil = None
+
+_NO_WINDOW = 0x08000000 if os.name == "nt" else 0
+_CPU_NAME = platform.processor() or ""
+_GPU_CMD = ["nvidia-smi",
+            "--query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu",
+            "--format=csv,noheader,nounits"]
+
+
+# ---------- 单项采集 ----------
+
+def _run(cmd, timeout=3):
+    try:
+        out = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,
+                             creationflags=_NO_WINDOW)
+        return out.stdout.strip()
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def gpu_info():
+    """nvidia-smi 优先；没有就退化成 WMI 里的显卡名。"""
+    line = _run(_GPU_CMD)
+    if line:
+        parts = [p.strip() for p in line.split("\n")[0].split(",")]
+        if len(parts) >= 5:
+            try:
+                return {
+                    "name": parts[0],
+                    "pct": int(float(parts[1])),
+                    "mem_used_mb": int(float(parts[2])),
+                    "mem_total_mb": int(float(parts[3])),
+                    "temp": int(float(parts[4])),
+                }
+            except ValueError:
+                pass
+    return None
+
+
+def cpu_temp():
+    """台式机常常读不到；笔记本一般有 MSAcpi 热区。失败返回 None。"""
+    if os.name != "nt":
+        return None
+    raw = _run(["powershell", "-NoProfile", "-Command",
+                "(Get-CimInstance -Namespace root/wmi -ClassName "
+                "MSAcpi_ThermalZoneTemperature -ErrorAction SilentlyContinue | "
+                "Select-Object -First 1).CurrentTemperature"], timeout=4)
+    try:
+        return round(int(raw) / 10.0 - 273.15, 1)
+    except (TypeError, ValueError):
+        return None
+
+
+def disks():
+    out = []
+    if psutil is not None:
+        for p in psutil.disk_partitions(all=False):
+            if "cdrom" in (p.opts or "") or not p.fstype:
+                continue
+            try:
+                u = psutil.disk_usage(p.mountpoint)
+            except OSError:
+                continue
+            out.append({
+                "n": p.mountpoint.rstrip("\\/") or p.mountpoint,
+                "used_gb": round(u.used / (1 << 30), 1),
+                "total_gb": round(u.total / (1 << 30), 1),
+                "pct": round(u.percent, 1),
+            })
+        return out
+    # 兜底：Windows 上直接扫盘符
+    for letter in "CDEFG":
+        root = "%s:\\" % letter
+        if not os.path.exists(root):
+            continue
+        try:
+            import shutil
+            u = shutil.disk_usage(root)
+        except OSError:
+            continue
+        out.append({
+            "n": "%s:" % letter,
+            "used_gb": round(u.used / (1 << 30), 1),
+            "total_gb": round(u.total / (1 << 30), 1),
+            "pct": round(u.used * 100.0 / u.total, 1),
+        })
+    return out
+
+
+class NetMeter:
+    """用累计字节数算速率。"""
+
+    def __init__(self):
+        self.last = None
+        self.last_t = None
+
+    def sample(self):
+        if psutil is None:
+            return None
+        io = psutil.net_io_counters()
+        now = time.time()
+        rx = tx = 0.0
+        if self.last is not None and now > self.last_t:
+            dt = now - self.last_t
+            rx = (io.bytes_recv - self.last.bytes_recv) * 8 / 1000.0 / dt
+            tx = (io.bytes_sent - self.last.bytes_sent) * 8 / 1000.0 / dt
+        self.last = io
+        self.last_t = now
+        link = 0
+        try:
+            stats = psutil.net_if_stats()
+            for name, st in stats.items():
+                if st.isup and st.speed and "loopback" not in name.lower():
+                    link = max(link, st.speed)
+        except Exception:  # noqa: BLE001
+            pass
+        return {"rx_kbps": round(max(0.0, rx), 1), "tx_kbps": round(max(0.0, tx), 1),
+                "link_mbps": int(link)}
+
+
+# ---------- 采样 ----------
+
+class Sampler:
+    def __init__(self):
+        self.net = NetMeter()
+        self.gpu = gpu_info()
+        self.temp = cpu_temp()
+        self.tick = 0
+        if psutil is not None:
+            psutil.cpu_percent(interval=None)  # 预热，下一次才有差值
+
+    def sample(self):
+        self.tick += 1
+        p = {"ts": int(time.time()), "host": socket.gethostname()}
+        p["os"] = "Windows" if os.name == "nt" else sys.platform
+
+        if psutil is not None:
+            # 第一次没有历史差值，阻塞 0.3s 取一个真实值
+            cpu_pct = psutil.cpu_percent(interval=0.3 if self.tick == 1 else None)
+            freq = psutil.cpu_freq()
+            p["cpu"] = {
+                "pct": round(cpu_pct, 1),
+                "cores": psutil.cpu_count(logical=True),
+                "freq": int(freq.current) if freq else 0,
+                "name": _CPU_NAME,
+            }
+            vm = psutil.virtual_memory()
+            p["mem"] = {"pct": round(vm.percent, 1),
+                        "used_mb": int(vm.used / (1 << 20)),
+                        "total_mb": int(vm.total / (1 << 20))}
+            try:
+                bat = psutil.sensors_battery()
+                if bat is not None:
+                    p["batt"] = {"pct": int(bat.percent), "plugged": bool(bat.power_plugged)}
+            except Exception:  # noqa: BLE001
+                pass
+            p["uptime_s"] = int(time.time() - psutil.boot_time())
+        else:
+            p["cpu"] = {"pct": 0, "cores": os.cpu_count() or 0, "freq": 0, "name": ""}
+            p["mem"] = {"pct": 0, "used_mb": 0, "total_mb": 0}
+
+        p["disk"] = disks()
+
+        net = self.net.sample()
+        if net:
+            p["net"] = net
+
+        # GPU 每 5 个周期刷一次（nvidia-smi 有 ~50ms 开销）
+        if self.tick % 5 == 1:
+            self.gpu = gpu_info()
+        if self.gpu:
+            p["gpu"] = self.gpu
+
+        # CPU 温度更贵，每 20 个周期（约 1 分钟）刷一次
+        if self.temp is not None or self.tick % 20 == 1:
+            if self.tick % 20 == 1:
+                self.temp = cpu_temp()
+            if self.temp is not None:
+                p["temp"] = {"cpu": self.temp}
+
+        return p
+
+
+# ---------- 主循环 ----------
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="nexai 仪表盘指标采集")
+    ap.add_argument("--loop", action="store_true")
+    ap.add_argument("--once", action="store_true")
+    ap.add_argument("--dry-run", action="store_true", help="只打印，不推送")
+    ap.add_argument("--interval", type=float, default=3.0)
+    ap.add_argument("--host", default=DEFAULT_HOST)
+    ap.add_argument("--port", type=int, default=DEFAULT_PORT)
+    ap.add_argument("--device", default=DEFAULT_DEVICE)
+    args = ap.parse_args(argv)
+
+    topic = "nexai/%s/metrics" % args.device
+    sampler = Sampler()
+
+    if not args.loop:
+        payload = sampler.sample()
+        text = json.dumps(payload, ensure_ascii=False)
+        if args.dry_run:
+            print(text)
+            return 0
+        cli = MqttPublisher(args.host, args.port)
+        cli.connect()
+        cli.publish(topic, payload, qos=0, retain=True)
+        cli.disconnect()
+        print("已推送指标 %d 字节" % len(text))
+        return 0
+
+    # 常驻：保持长连接，断了就重连
+    cli = None
+    backoff = 2
+    while True:
+        try:
+            if cli is None:
+                cli = MqttPublisher(args.host, args.port)
+                cli.connect()
+                backoff = 2
+            cli.publish(topic, sampler.sample(), qos=0, retain=True)
+        except Exception as e:  # noqa: BLE001
+            print("推送失败: %s（%ds 后重连）" % (e, backoff), file=sys.stderr)
+            try:
+                cli.disconnect()
+            except Exception:  # noqa: BLE001
+                pass
+            cli = None
+            time.sleep(backoff)
+            backoff = min(backoff * 2, 60)
+            continue
+        time.sleep(args.interval)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

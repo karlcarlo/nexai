@@ -17,15 +17,13 @@ H = 480
 NAV = [
     ("home", "对话"),
     ("messages", "消息"),
-    ("photo", "相册"),
+    ("dash", "仪表"),
     ("tools", "工具"),
     ("settings", "设置"),
 ]
 
 # 暂无实现的页面，点击后给个提示而不是死链接
-STUBS = {
-    "photo": "相册模块 demo 未接入",
-}
+STUBS = {}
 
 
 class App:
@@ -49,6 +47,8 @@ class App:
         self._pending = []
         self._badges = []
         self.msg_refresh = None
+        self.metrics = None
+        self.metrics_refresh = None
         self.pet = None
         self.bridge = None
         if os.getenv("NEXAI_DEMO_MSGS") and not self.store.items:
@@ -80,13 +80,15 @@ class App:
         self._wifi_bars = []
         self._badges = []
         screens = {}
-        for key in ("home", "messages", "tools", "settings"):
+        for key in ("home", "messages", "dash", "tools", "settings"):
             screens[key] = self._new_screen()
         self.screens = screens
 
         home.build(self, screens["home"])
         from app.pages import messages as messages_page
+        from app.pages import dash as dash_page
         messages_page.build(self, screens["messages"])
+        dash_page.build(self, screens["dash"])
         tools.build(self, screens["tools"])
         settings.build(self, screens["settings"])
 
@@ -230,6 +232,15 @@ class App:
             self._toast = None
 
     # ---------- 消息 ----------
+
+    def on_metrics(self, data):
+        """电脑端每 3 秒推一次；在 UI 线程（bridge.poll 内）回调。"""
+        self.metrics = data
+        if self.metrics_refresh is not None:
+            try:
+                self.metrics_refresh(data)
+            except Exception as e:
+                print("metrics refresh err:", e)
 
     def push_message(self, msg):
         """供 MQTT 工作线程调用：只入队，绝不在此处触碰 LVGL。"""

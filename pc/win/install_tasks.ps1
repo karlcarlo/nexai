@@ -79,9 +79,11 @@ function Register-NexaiTask {
 
 Register-NexaiTask -Name "NexaiWatcher"   -Script (Join-Path $PcDir "watcher.py")   -ScriptArgs "--loop"
 Register-NexaiTask -Name "NexaiReminders" -Script (Join-Path $PcDir "reminders.py") -ScriptArgs "--loop"
+Register-NexaiTask -Name "NexaiMetrics"   -Script (Join-Path $PcDir "metrics.py")   -ScriptArgs "--loop"
 
 Start-ScheduledTask -TaskName "NexaiWatcher"
 Start-ScheduledTask -TaskName "NexaiReminders"
+Start-ScheduledTask -TaskName "NexaiMetrics"
 
 # ---------- 测试推送 ----------
 Write-Host "发送测试消息…"

@@ -17,9 +17,9 @@
 |---|---|
 | ![tools](docs/screenshots/tools.png) | ![settings](docs/screenshots/settings.png) |
 
-| 消息中心（真实 MQTT 消息） | 空状态 |
+| 消息中心（真实 MQTT 消息） | 仪表盘（Windows 实时参数） |
 |---|---|
-| ![messages](docs/screenshots/messages.png) | ![empty](docs/screenshots/messages-empty.png) |
+| ![messages](docs/screenshots/messages.png) | ![dash](docs/screenshots/dash.png) |
 
 | 设置页 | Cat 主题 | Tupi Warm 主题 |
 |---|---|---|
@@ -44,6 +44,7 @@
 | 中文字体子集（16/24/48，约 480KB） | ✅ |
 | 真机 kiosk 自启（systemd + 关闭桌面会话） | ✅ 已装，重启后直接进桌宠 |
 | 消息中心（MQTT 接收电脑端推送） | ✅ 已接通（broker 在 Pi + 零依赖发布器） |
+| 仪表盘（Windows 的 CPU/内存/GPU/磁盘/网络/温度） | ✅ 电脑端每 3s 采集经 MQTT 上报 |
 | Windows 端告警 / 定时提醒（计划任务） | ✅ 脚本已备，按 docs/windows.md 一键安装 |
 | 语音、相册、游戏、Web 配置、OTA | ⏳ 未开始 |
 
@@ -89,6 +90,7 @@ docs/             架构、构建记录、界面规范、截图
 前置：树莓派上已编译好 lv_micropython（带 `MICROPY_FB` 与 SDL 支持的 unix 端口）。
 
 ```bash
+# 0) 注意：内容字体较大，启动必须带 -X heapsize=16M（脚本已内置）
 # 1) 开发机同步
 ./deploy/deploy.sh rasp@192.168.31.181
 
@@ -187,4 +189,5 @@ powershell -ExecutionPolicy Bypass -File pc\win\install_tasks.ps1 -DeviceHost 19
 
 - `NexaiWatcher`：磁盘可用 <10% / 内存 >90% / CPU >92% 时告警，同一条 30 分钟内不重复
 - `NexaiReminders`：读 `%APPDATA%\nexai\reminders.json`，到点推送（支持按星期重复、三级强度）
+- `NexaiMetrics`：每 3 秒采集 CPU/内存/GPU/磁盘/网络/温度，推给设备端「仪表盘」页
 - 详细步骤、排错、卸载见 [docs/windows.md](docs/windows.md)

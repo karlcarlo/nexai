@@ -9,4 +9,4 @@ trap 'sudo systemctl start lightdm 2>/dev/null || true' EXIT
 sudo systemctl stop lightdm 2>/dev/null || true
 sudo sh -c 'echo 0 > /sys/class/vtconsole/vtcon1/bind' 2>/dev/null || true
 sleep 1
-NEXAI_DISPLAY=fb exec "$BIN" main.py
+NEXAI_DISPLAY=fb exec "$BIN" -X heapsize=16M main.py

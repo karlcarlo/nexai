@@ -24,7 +24,7 @@ User=$USER_NAME
 WorkingDirectory=$APP_DIR/demo
 Environment=NEXAI_DISPLAY=fb
 Environment=HOME=/home/$USER_NAME
-ExecStart=$BIN main.py
+ExecStart=$BIN -X heapsize=16M main.py
 Restart=always
 RestartSec=3
 

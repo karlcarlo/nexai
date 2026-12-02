@@ -27,7 +27,7 @@ powershell -ExecutionPolicy Bypass -File pc\win\install_tasks.ps1 -DeviceHost 19
 
 1. 写 `%APPDATA%\nexai\config.json`（broker 地址、设备名）
 2. 复制一份提醒清单到 `%APPDATA%\nexai\reminders.json`
-3. 注册两个**登录自启**的后台任务：`NexaiWatcher`、`NexaiReminders`
+3. 注册三个**登录自启**的后台任务：`NexaiWatcher`、`NexaiReminders`、`NexaiMetrics`
 4. 发一条「安装完成」到桌宠，确认链路通
 
 > 任务用 `pythonw.exe` 跑，没有黑窗口；崩溃后每分钟自动重启（最多 999 次）。
@@ -35,7 +35,7 @@ powershell -ExecutionPolicy Bypass -File pc\win\install_tasks.ps1 -DeviceHost 19
 ## 3. 验证
 
 - 桌宠屏幕应弹出「安装完成」
-- 任务计划程序 → 任务计划程序库 → 看到 `NexaiWatcher`、`NexaiReminders`，状态"正在运行"
+- 任务计划程序 → 任务计划程序库 → 看到 `NexaiWatcher`、`NexaiReminders`、`NexaiMetrics`，状态"正在运行"
 - 手动看指标：
 
 ```powershell
@@ -44,6 +44,20 @@ python pc\watcher.py --list
 # mem    23%
 # cpu    5%
 ```
+
+### 仪表盘数据
+
+`NexaiMetrics` 每 3 秒把 CPU/内存/GPU/磁盘/网络/温度推到设备端「仪表盘」页。
+依赖 `psutil`（已装就不用管）与 `nvidia-smi`（N 卡自带）；没有 N 卡时 GPU 只显示型号。
+
+单独手动跑：
+
+```powershell
+python pc\metrics.py --once --dry-run   # 看一眼采样结果
+python pc\metrics.py --loop             # 前台跑，Ctrl+C 停
+```
+
+只补注册这一个任务（不动另外两个）：`powershell -File D:\app\nexai\win\add_metrics_task.ps1`
 
 ## 4. 日常使用
 

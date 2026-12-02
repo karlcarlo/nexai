@@ -50,10 +50,11 @@ def load_config():
 class Bridge:
     """UI 线程里的 MQTT 客户端：poll() 负责连接/收包/发队列。"""
 
-    def __init__(self, on_message):
+    def __init__(self, on_message, on_metrics=None):
         self.cfg = load_config()
         self.dev = self.cfg["device_id"]
         self.on_message = on_message
+        self.on_metrics = on_metrics
         self.client = None
         self.connected = False
         self.last_error = ""
@@ -126,6 +127,7 @@ class Bridge:
                           retain=True, qos=1)
         cli.connect(clean_session=False)
         cli.subscribe(self.topic("msg/in"), qos=1)
+        cli.subscribe(self.topic("metrics"), qos=0)
         self.client = cli
         self.connected = True
         self._backoff = 2
@@ -154,7 +156,13 @@ class Bridge:
         except Exception as e:
             print("mqtt: bad payload:", e)
             return
-        if isinstance(data, dict) and self.on_message:
+        if not isinstance(data, dict):
+            return
+        t = topic.decode() if isinstance(topic, bytes) else str(topic)
+        if t.endswith("/metrics"):
+            if self.on_metrics:
+                self.on_metrics(data)
+        elif self.on_message:
             self.on_message(data)
 
     def _status(self, online):

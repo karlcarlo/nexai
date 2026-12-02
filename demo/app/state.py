@@ -65,7 +65,7 @@ class State:
         self.page = os.getenv("NEXAI_PAGE") or "home"
         if self.clock_style not in ("digital", "analog"):
             self.clock_style = "digital"
-        if self.page not in ("home", "messages", "tools", "settings"):
+        if self.page not in ("home", "messages", "dash", "tools", "settings"):
             self.page = "home"
 
         # 天气：没有联网 API 时用这份占位，接入后由后台线程覆盖

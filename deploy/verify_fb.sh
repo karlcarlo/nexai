@@ -13,7 +13,7 @@ sudo systemctl stop lightdm 2>/dev/null || true
 # 解绑 fbcon，避免控制台残影盖在 fb0 上
 sudo sh -c 'echo 0 > /sys/class/vtconsole/vtcon1/bind' 2>/dev/null || true
 sleep 1
-NEXAI_DISPLAY=fb NEXAI_PAGE="$PAGE" "$BIN" main.py > "$LOG" 2>&1 &
+NEXAI_DISPLAY=fb NEXAI_PAGE="$PAGE" "$BIN" -X heapsize=16M main.py > "$LOG" 2>&1 &
 PID=$!
 sleep 5
 dd if=/dev/fb0 of="$SHOT" bs=$((800*480*2)) count=1 status=none || true
