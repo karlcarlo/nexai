@@ -21,9 +21,35 @@ import sys
 import time
 import uuid
 
-DEFAULT_HOST = os.getenv("NEXAI_MQTT_HOST", "192.168.31.181")
-DEFAULT_PORT = int(os.getenv("NEXAI_MQTT_PORT", "1883"))
-DEFAULT_DEVICE = os.getenv("NEXAI_DEVICE", "rasp3b")
+# Windows 控制台默认 GBK，输出中文/emoji 会抛 UnicodeEncodeError
+for _s in (sys.stdout, sys.stderr):
+    try:
+        _s.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _load_config():
+    r"""按优先级找配置文件：%APPDATA%\nexai\config.json → ~/.config/nexai/config.json。"""
+    cands = []
+    appdata = os.getenv("APPDATA")
+    if appdata:
+        cands.append(os.path.join(appdata, "nexai", "config.json"))
+    cands.append(os.path.join(os.path.expanduser("~"), ".config", "nexai", "config.json"))
+    for path in cands:
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except (OSError, ValueError):
+            continue
+    return {}
+
+
+CFG = _load_config()
+_MQTT = CFG.get("mqtt") or {}
+DEFAULT_HOST = os.getenv("NEXAI_MQTT_HOST") or _MQTT.get("host") or "192.168.31.181"
+DEFAULT_PORT = int(os.getenv("NEXAI_MQTT_PORT") or _MQTT.get("port") or 1883)
+DEFAULT_DEVICE = os.getenv("NEXAI_DEVICE") or CFG.get("device_id") or "rasp3b"
 
 
 def _encode_len(n):
@@ -176,7 +202,8 @@ def main(argv=None):
     args = ap.parse_args(argv)
 
     if args.stdin:
-        data = json.load(sys.stdin)
+        raw = sys.stdin.buffer.read().decode("utf-8", "replace")
+        data = json.loads(raw)
         args.title = data.get("title", args.title)
         args.body = data.get("body", args.body)
         args.level = data.get("level", args.level)

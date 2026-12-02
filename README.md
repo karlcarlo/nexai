@@ -44,6 +44,7 @@
 | 中文字体子集（16/24/48，约 480KB） | ✅ |
 | 真机 kiosk 自启（systemd + 关闭桌面会话） | ✅ 已装，重启后直接进桌宠 |
 | 消息中心（MQTT 接收电脑端推送） | ✅ 已接通（broker 在 Pi + 零依赖发布器） |
+| Windows 端告警 / 定时提醒（计划任务） | ✅ 脚本已备，按 docs/windows.md 一键安装 |
 | 语音、相册、游戏、Web 配置、OTA | ⏳ 未开始 |
 
 ## 真机实测（Pi 3B / 800×480 / fbdev）
@@ -76,7 +77,8 @@ demo/            运行在设备上的 MicroPython 应用
   app/pages/       主页 / 工具 / 设置
   vendor/          lv_utils + lv_timer（从 lv_micropython 复制）
   assets/fonts/    LVGL binfont 子集字体
-pc/               电脑端发布器 nexai_push.py（零依赖 MQTT）
+pc/               电脑端：nexai_push.py（零依赖发布器）+ watcher.py（告警）+ reminders.py（提醒）
+  win/            Windows 计划任务安装脚本（一键注册开机自启）
 tools/            charset.txt + make_fonts.sh（字体子集化）+ virtual_touch.py
 deploy/           同步 / 运行 / 抓帧脚本
 docs/             架构、构建记录、界面规范、截图
@@ -175,3 +177,14 @@ python3 -c "from pc.nexai_push import push; push('磁盘告警','C 盘剩余 6%'
 - 未读角标、分级提示（info/warn/urgent）、进入列表即已读
 - 消息正文用 GB2312 一级字库（3755 字）字体，任意推送内容都能显示
 - 关掉 MQTT：`NEXAI_MQTT=0`；改 broker 地址：`~/.config/nexai/config.json` 或 `NEXAI_MQTT_HOST`
+
+## Windows 端：告警与定时提醒
+
+```powershell
+# 一次安装：写配置 + 注册两个登录自启任务 + 发测试消息
+powershell -ExecutionPolicy Bypass -File pc\win\install_tasks.ps1 -DeviceHost 192.168.31.181
+```
+
+- `NexaiWatcher`：磁盘可用 <10% / 内存 >90% / CPU >92% 时告警，同一条 30 分钟内不重复
+- `NexaiReminders`：读 `%APPDATA%\nexai\reminders.json`，到点推送（支持按星期重复、三级强度）
+- 详细步骤、排错、卸载见 [docs/windows.md](docs/windows.md)

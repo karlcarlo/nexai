@@ -141,7 +141,9 @@ UI 文案的字体是“按源码字符集裁剪”的（约 60KB/档），但�
 
 ## 4. 电脑端
 
-### 4.1 发布器（Python，零依赖以外只用 paho-mqtt）
+### 4.1 发布器（零依赖，标准库手写 MQTT 3.1.1）
+
+实际实现见 `pc/nexai_push.py`，不依赖 paho，Windows 上无需 pip install。
 
 ```bash
 # 一次性
@@ -156,7 +158,13 @@ push("磁盘告警", "C 盘剩余 6%", level="urgent", source="system")
 - 自动补 `id`（uuid4）与 `ts`（time.time()）
 - QoS 1；发布失败重试 3 次后落盘 `outbox.jsonl`，下次启动补发
 
-### 4.2 触发源（按投入产出排序）
+### 4.2 Windows 落地
+
+`pc/win/install_tasks.ps1` 一键注册两个登录自启的计划任务（`pythonw` 后台、崩溃每分钟重启）：
+`NexaiWatcher`（磁盘/内存/CPU 阈值告警，带冷却）与 `NexaiReminders`（按 `reminders.json` 到点提醒）。
+完整步骤见 [windows.md](windows.md)。
+
+### 4.3 触发源（按投入产出排序）
 
 | 来源 | 做法 | 工作量 |
 |---|---|---|
