@@ -97,6 +97,7 @@ def disks():
             out.append({
                 "n": p.mountpoint.rstrip("\\/") or p.mountpoint,
                 "used_gb": round(u.used / (1 << 30), 1),
+                "free_gb": round(u.free / (1 << 30), 1),
                 "total_gb": round(u.total / (1 << 30), 1),
                 "pct": round(u.percent, 1),
             })
@@ -114,6 +115,7 @@ def disks():
         out.append({
             "n": "%s:" % letter,
             "used_gb": round(u.used / (1 << 30), 1),
+            "free_gb": round(u.free / (1 << 30), 1),
             "total_gb": round(u.total / (1 << 30), 1),
             "pct": round(u.used * 100.0 / u.total, 1),
         })

@@ -72,6 +72,15 @@ def _fmt_rate(kbps):
     return "%.0f kb/s" % kbps
 
 
+def _fmt_size(gb):
+    """按 Windows 资源管理器习惯排版：<100 一位小数、>=100 取整、>=1024 用 TB。"""
+    if gb >= 1024:
+        return "%.2f TB" % (gb / 1024.0)
+    if gb >= 100:
+        return "%.0f GB" % gb
+    return "%.1f GB" % gb
+
+
 def _fmt_gb(mb):
     if not mb:
         return "--"
@@ -118,14 +127,15 @@ def build(app, scr):
     # ---------- 第二行：磁盘 / 网络 / 系统 ----------
     kit.card(scr, 24, 244, 245, 128, th, radius=16)
     kit.micro(scr, "DISK", 42, 254, th)
+    # 盘符 + 进度条 + 百分比一行，"X 可用，共 Y" 一行
     disk_rows = []
     for i in range(2):
-        y = 272 + i * 44
-        name = kit.label(scr, "--", 42, y - 2, f16, th.text, w=30)
-        fill = _bar(scr, 74, y + 4, 112, 6, th, 0)
-        pctl = kit.label(scr, "--", 190, y - 2, m14, th.muted, w=58,
+        y = 276 + i * 40
+        name = kit.label(scr, "--", 42, y, f14, th.text, w=44)
+        fill = _bar(scr, 88, y + 5, 106, 6, th, 0)
+        pctl = kit.label(scr, "--", 198, y, f14, th.muted, w=50,
                          align=lv.TEXT_ALIGN.RIGHT)
-        cap = kit.label(scr, "", 74, y + 20, f14, th.muted, w=174)
+        cap = kit.label(scr, "", 42, y + 20, f14, th.muted, w=206)
         disk_rows.append({"name": name, "fill": fill, "pct": pctl, "cap": cap})
 
     kit.card(scr, 277, 244, 245, 128, th, radius=16)
@@ -218,14 +228,19 @@ def build(app, scr):
         d = m.get("disk") or []
         for i, row in enumerate(disk_rows):
             if i < len(d):
-                pct = float(d[i].get("pct") or 0)
-                used_gb = float(d[i].get("used_gb") or 0)
-                total_gb = float(d[i].get("total_gb") or 0)
-                row["name"].set_text(d[i].get("n", "--"))
-                row["fill"].set_width(max(2, int(112 * pct / 100)))
+                item = d[i]
+                pct = float(item.get("pct") or 0)
+                total_gb = float(item.get("total_gb") or 0)
+                free_gb = item.get("free_gb")
+                if free_gb is None:
+                    free_gb = total_gb - float(item.get("used_gb") or 0)
+                free_gb = float(free_gb)
+                row["name"].set_text(str(item.get("n", "--")))
+                row["fill"].set_width(max(2, int(106 * pct / 100)))
                 row["fill"].set_style_bg_color(kit.c(_color(pct, th)), 0)
                 row["pct"].set_text("%.0f%%" % pct)
-                row["cap"].set_text("%.0f GB / %.0f GB" % (used_gb, total_gb))
+                row["cap"].set_text("%s 可用，共 %s" % (
+                    _fmt_size(free_gb), _fmt_size(total_gb)))
             else:
                 row["name"].set_text("--")
                 row["fill"].set_width(2)
