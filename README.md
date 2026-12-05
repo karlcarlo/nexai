@@ -29,7 +29,7 @@
 |---|---|
 | ![cat](docs/screenshots/theme-cat.png) | ![tupi](docs/screenshots/theme-tupi.png) |
 
-开机自启后直接进桌宠（`sudo reboot` 后自动恢复）：
+开机自启后默认落在**仪表盘**（`sudo reboot` 后自动恢复；可用 `NEXAI_PAGE` 指定其它页）：
 
 ![boot](docs/screenshots/boot.png)
 

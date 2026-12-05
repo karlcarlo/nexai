@@ -62,11 +62,12 @@ class State:
     def __init__(self):
         self.theme_key = os.getenv("NEXAI_THEME") or "classic"
         self.clock_style = os.getenv("NEXAI_CLOCK") or "digital"  # digital | analog
-        self.page = os.getenv("NEXAI_PAGE") or "home"
+        # 开机默认落在仪表盘页（可用 NEXAI_PAGE 覆盖，调试/截图用）
+        self.page = os.getenv("NEXAI_PAGE") or "dash"
         if self.clock_style not in ("digital", "analog"):
             self.clock_style = "digital"
         if self.page not in ("home", "messages", "dash", "tools", "settings"):
-            self.page = "home"
+            self.page = "dash"
 
         # 天气：没有联网 API 时用这份占位，接入后由后台线程覆盖
         self.weather = {"city": "杭州", "cond": "sun", "temp": 24, "hum": 52}
