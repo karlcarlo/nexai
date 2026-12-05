@@ -51,9 +51,12 @@ def _spark(parent, x, y, w, h, color):
     ch.set_style_pad_all(0, 0)
     ch.set_style_radius(0, 0)
     ch.set_style_line_width(0, lv.PART.MAIN)      # 隐藏网格线
-    ch.set_style_line_width(2, lv.PART.ITEMS)     # 曲线粗细
-    ch.set_style_width(0, lv.PART.ITEMS)          # 隐藏数据点
-    ch.set_style_height(0, lv.PART.ITEMS)
+    ch.set_style_line_width(2, lv.PART.ITEMS)     # 曲线粗细（ITEMS = 连线）
+    ch.set_style_line_rounded(True, lv.PART.ITEMS)
+    # 数据点径走 PART_INDICATOR（lv_chart.c: point_w = style_width(INDICATOR)/2），
+    # 不是 ITEMS —— 设成 0 才真正去掉"一串珠子"的颗粒感
+    ch.set_style_width(0, lv.PART.INDICATOR)
+    ch.set_style_height(0, lv.PART.INDICATOR)
     ser = ch.add_series(lv.color_hex(color), lv.chart.AXIS.PRIMARY_Y)
     return ch, ser
 
