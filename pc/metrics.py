@@ -84,6 +84,36 @@ def cpu_temp():
         return None
 
 
+def os_version():
+    """Windows 11 26H2 这种格式：用 build 号判 10/11（ProductName 在 11 上仍写 10），
+    再拼注册表里的 DisplayVersion（24H2 / 25H2 / 26H2 …）。"""
+    if os.name != "nt":
+        return sys.platform
+    display = ""
+    build = 0
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,
+                            r"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion") as k:
+            try:
+                display = str(winreg.QueryValueEx(k, "DisplayVersion")[0])
+            except OSError:
+                display = ""
+            try:
+                build = int(str(winreg.QueryValueEx(k, "CurrentBuild")[0]))
+            except (OSError, ValueError):
+                build = 0
+    except Exception:  # noqa: BLE001
+        pass
+    if not build:
+        try:
+            build = int(platform.version().split(".")[2])
+        except Exception:  # noqa: BLE001
+            build = 0
+    name = "Windows 11" if build >= 22000 else "Windows 10"
+    return ("%s %s" % (name, display)).strip() if display else name
+
+
 def disks():
     out = []
     if psutil is not None:
@@ -167,7 +197,7 @@ class Sampler:
     def sample(self):
         self.tick += 1
         p = {"ts": int(time.time()), "host": socket.gethostname()}
-        p["os"] = "Windows" if os.name == "nt" else sys.platform
+        p["os"] = os_version()
 
         if psutil is not None:
             # 第一次没有历史差值，阻塞 0.3s 取一个真实值
