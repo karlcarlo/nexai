@@ -35,6 +35,9 @@ except ImportError:  # 纯标准库兜底
 
 _NO_WINDOW = 0x08000000 if os.name == "nt" else 0
 _CPU_NAME = platform.processor() or ""
+
+# SMBIOS 内存类型码 → 名称
+_MEM_TYPES = {20: "DDR", 21: "DDR2", 22: "DDR2", 24: "DDR3", 26: "DDR4", 34: "DDR5"}
 _GPU_CMD = ["nvidia-smi",
             "--query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu",
             "--format=csv,noheader,nounits"]
@@ -112,6 +115,35 @@ def os_version():
             build = 0
     name = "Windows 11" if build >= 22000 else "Windows 10"
     return ("%s %s" % (name, display)).strip() if display else name
+
+
+def mem_speed():
+    """内存实际运行速度（MT/s）与代际；属于静态信息，启动时查一次即可。
+
+    任务管理器「速度 5200 MT/秒」对应的是 ConfiguredClockSpeed（实际运行），
+    而 Speed 是条子标称值（这里 5600），两者在 XMP/降频时会不一致。
+    """
+    if os.name != "nt":
+        return None
+    raw = _run(["powershell", "-NoProfile", "-NonInteractive", "-Command",
+                "Get-CimInstance Win32_PhysicalMemory | Select-Object -First 1 "
+                "ConfiguredClockSpeed,Speed,SMBIOSMemoryType | ConvertTo-Json -Compress"],
+               timeout=6)
+    try:
+        d = json.loads(raw)
+    except (ValueError, TypeError):
+        return None
+    try:
+        speed = int(d.get("ConfiguredClockSpeed") or d.get("Speed") or 0)
+    except (TypeError, ValueError):
+        return None
+    if speed <= 0:
+        return None
+    try:
+        mtype = _MEM_TYPES.get(int(d.get("SMBIOSMemoryType") or 0), "")
+    except (TypeError, ValueError):
+        mtype = ""
+    return {"speed": speed, "type": mtype}
 
 
 def disks():
@@ -254,6 +286,7 @@ class Sampler:
         self.temp = cpu_temp()
         self.tick = 0
         self.pdh = PdhCpuPerf()
+        self.mem_static = mem_speed()
         if psutil is not None:
             psutil.cpu_percent(interval=None)  # 预热，下一次才有差值
 
@@ -284,6 +317,10 @@ class Sampler:
             p["mem"] = {"pct": round(vm.percent, 1),
                         "used_mb": int(vm.used / (1 << 20)),
                         "total_mb": int(vm.total / (1 << 20))}
+            if self.mem_static:
+                p["mem"]["speed"] = self.mem_static["speed"]
+                if self.mem_static["type"]:
+                    p["mem"]["type"] = self.mem_static["type"]
             try:
                 bat = psutil.sensors_battery()
                 if bat is not None:

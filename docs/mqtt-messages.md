@@ -72,7 +72,7 @@ LWT（遗嘱）预置为 `{"online": false}`，设备掉线后电脑端立刻能
 ```json
 {"ts":1764690000,"host":"Y7000P-IRX9","os":"Windows",
  "cpu":{"pct":18.8,"cores":28,"freq":3450,"base":2100,"name":"..."},
- "mem":{"pct":48.1,"used_mb":31425,"total_mb":65311},
+ "mem":{"pct":48.1,"used_mb":31425,"total_mb":65311,"speed":5200,"type":"DDR5"},
  "disk":[{"n":"C:","used_gb":846.3,"total_gb":951.6,"pct":88.9}],
  "gpu":{"name":"NVIDIA GeForce RTX 4070 Laptop GPU","pct":35,"mem_used_mb":7663,"mem_total_mb":8188,"temp":49},
  "net":{"rx_kbps":1500.0,"tx_kbps":69.0,"link_mbps":4294},

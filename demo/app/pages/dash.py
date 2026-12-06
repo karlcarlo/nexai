@@ -210,7 +210,13 @@ def build(app, scr):
         refs["mem"]["val"].set_text("%.0f%%" % p)
         refs["mem"]["sub"].set_text("%s / %s" % (
             _fmt_gb(mem.get("used_mb")), _fmt_gb(mem.get("total_mb"))))
-        refs["mem"]["extra"].set_text("")
+        speed = mem.get("speed")
+        if speed:
+            mtype = mem.get("type") or ""
+            refs["mem"]["extra"].set_text(
+                ("%s %d MT/s" % (mtype, speed)).strip())
+        else:
+            refs["mem"]["extra"].set_text("")
 
         gpu = m.get("gpu") or {}
         p = float(gpu.get("pct") or 0)
