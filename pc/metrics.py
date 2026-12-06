@@ -152,6 +152,68 @@ def disks():
     return out
 
 
+class PdhCpuPerf:
+    """读 PDH 的 "% Processor Performance"（Task Manager 的实时频率就是这么算的）：
+    实际频率 = 基准频率 × 该计数器 / 100，turbo 时可以超过 100%。
+
+    psutil.cpu_freq() 在 Windows 上返回的是标称/最大频率，不随负载变化，
+    所以仪表盘曾经一直显示 2.1 GHz，而 Task Manager 显示 4.0 GHz。
+    """
+
+    _PATH = "\\Processor Information(_Total)\\% Processor Performance"
+
+    def __init__(self):
+        self.ok = False
+        self._pdh = None
+        self._query = None
+        self._counter = None
+        self._val = None
+        if os.name != "nt":
+            return
+        try:
+            import ctypes
+
+            class _Val(ctypes.Structure):
+                _fields_ = [("CStatus", ctypes.c_ulong),
+                            ("_pad", ctypes.c_ulong),
+                            ("d", ctypes.c_double)]
+
+            self._ctypes = ctypes
+            self._Val = _Val
+            pdh = ctypes.WinDLL("pdh.dll")
+            q = ctypes.c_void_p()
+            if pdh.PdhOpenQueryW(None, 0, ctypes.byref(q)) != 0:
+                return
+            c = ctypes.c_void_p()
+            if pdh.PdhAddEnglishCounterW(q, ctypes.c_wchar_p(self._PATH), 0,
+                                         ctypes.byref(c)) != 0:
+                return
+            pdh.PdhCollectQueryData(q)   # 首次采集做基线
+            self._pdh, self._query, self._counter = pdh, q, c
+            self._val = _Val()
+            self.ok = True
+        except Exception:  # noqa: BLE001
+            self.ok = False
+
+    def percent(self):
+        """返回当前性能百分比（如 165.0），失败返回 None。"""
+        if not self.ok:
+            return None
+        try:
+            if self._pdh.PdhCollectQueryData(self._query) != 0:
+                return None
+            v = self._val
+            if self._pdh.PdhGetFormattedCounterValue(
+                    self._counter, 0x200, None,  # PDH_FMT_DOUBLE
+                    self._ctypes.byref(v)) != 0:
+                return None
+            if v.CStatus != 0:
+                return None
+            return v.d
+        except Exception:  # noqa: BLE001
+            return None
+
+
 class NetMeter:
     """用累计字节数算速率。"""
 
@@ -191,6 +253,7 @@ class Sampler:
         self.gpu = gpu_info()
         self.temp = cpu_temp()
         self.tick = 0
+        self.pdh = PdhCpuPerf()
         if psutil is not None:
             psutil.cpu_percent(interval=None)  # 预热，下一次才有差值
 
@@ -203,10 +266,18 @@ class Sampler:
             # 第一次没有历史差值，阻塞 0.3s 取一个真实值
             cpu_pct = psutil.cpu_percent(interval=0.3 if self.tick == 1 else None)
             freq = psutil.cpu_freq()
+            base = int((freq.max or freq.current or 0) if freq else 0)
+            # 优先用 PDH 的动态频率；拿不到才退回 psutil 的标称值
+            perf = self.pdh.percent()
+            if perf is not None and base:
+                cur = int(base * perf / 100.0)
+            else:
+                cur = int(freq.current) if freq else 0
             p["cpu"] = {
                 "pct": round(cpu_pct, 1),
                 "cores": psutil.cpu_count(logical=True),
-                "freq": int(freq.current) if freq else 0,
+                "freq": cur,
+                "base": base,
                 "name": _CPU_NAME,
             }
             vm = psutil.virtual_memory()

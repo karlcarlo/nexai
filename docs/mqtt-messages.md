@@ -71,13 +71,17 @@ LWT（遗嘱）预置为 `{"online": false}`，设备掉线后电脑端立刻能
 
 ```json
 {"ts":1764690000,"host":"Y7000P-IRX9","os":"Windows",
- "cpu":{"pct":18.8,"cores":28,"freq":2100,"name":"..."},
+ "cpu":{"pct":18.8,"cores":28,"freq":3450,"base":2100,"name":"..."},
  "mem":{"pct":48.1,"used_mb":31425,"total_mb":65311},
  "disk":[{"n":"C:","used_gb":846.3,"total_gb":951.6,"pct":88.9}],
  "gpu":{"name":"NVIDIA GeForce RTX 4070 Laptop GPU","pct":35,"mem_used_mb":7663,"mem_total_mb":8188,"temp":49},
  "net":{"rx_kbps":1500.0,"tx_kbps":69.0,"link_mbps":4294},
  "uptime_s":11445,"batt":{"pct":79,"plugged":true}}
 ```
+
+`cpu.freq` 是**动态频率**（PDH `% Processor Performance` × `base`/100），会随负载在
+基准频率和睿频之间变化；`base` 是标称频率。注意 `psutil.cpu_freq()` 在 Windows 上返回的是
+标称值，直接用它会一直显示 2.1 GHz，和任务管理器对不上。
 
 QoS 0 + retained（丢一两帧无所谓，retained 让刚开机的设备立刻有值）。
 设备端超过 **15 秒**没新数据就把数值判为离线（右上角显示"离线 Ns"）。
