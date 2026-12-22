@@ -45,7 +45,7 @@ LVGL 用 `LV_LINUX_FBDEV_RENDER_MODE=PARTIAL` + 60 行 draw buffer，只重绘�
 
 ### ADR-4 中文字体做子集
 全量思源黑体 20MB+，Pi 3B 只有 1GB 内存。`tools/make_fonts.sh` 按 demo 源码里实际出现的字符
-（`tools/charset.txt`，自动提取）生成 16/24/48 三档 `binfont`，合计约 480KB，
+（`tools/charset.txt`，自动提取）生成 14/16/24 三档 `binfont`，加上 6763 字的消息正文内容字体，合计约 1.3MB，
 运行时 `lv_binfont_create()` 加载，缺字回落 Montserrat（英文照常显示）。
 
 ### ADR-5 demo 与正式栈同源

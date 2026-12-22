@@ -83,7 +83,7 @@ python pc\nexai_push.py --title "构建完成" --body "耗时 2m13s" --source bu
 python pc\nexai_push.py --title "磁盘告警" --body "C 盘 6%" --level urgent
 ```
 
-标题/正文支持任意中文（设备端用 3755 字的内容字体渲染）。
+标题/正文支持任意中文（设备端用 6763 字的 GB2312 内容字体渲染，含二级生僻字）。
 
 ### 接到自己的脚本里
 

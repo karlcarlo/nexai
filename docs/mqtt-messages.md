@@ -157,7 +157,7 @@ demo/app/
 UI 文案的字体是“按源码字符集裁剪”的（约 60KB/档），但消息内容是**任意汉字**，
 第一版就出现了「远程推送测试」的“远”显示成方框。
 
-因此消息标题/正文/提示条改用 `content_16.bin`：**GB2312 一级字库 3755 字 + ASCII + 常用标点**，
+因此消息标题/正文/提示条改用 `content_16.bin`：**GB2312 一/二级字库 6763 字 + ASCII + 常用标点**，
 16px、bpp4、500KB。实测加载后 LVGL 堆从 0.9MB 增到 2.05MB，MicroPython GC 仍余 628KB，运行稳定。
 
 ## 4. 电脑端
@@ -245,7 +245,7 @@ mosquitto_sub -h 192.168.31.181 -t 'nexai/rasp3b/#' -v
 
 - Pi 上 mosquitto：`/etc/mosquitto/conf.d/nexai.conf`（`listener 1883 0.0.0.0`、`allow_anonymous true`、`max_queued_messages 100`）
 - 设备端 `app/mqtt_client.py`：同步轮询、QoS1 订阅、retained status + LWT、2s 重连
-- 消息入库/去重/TTL/落盘/角标/提示条全部打通，字体换用 3755 字内容字体
+- 消息入库/去重/TTL/落盘/角标/提示条全部打通，字体换用 6763 字内容字体（含 GB2312 二级，生僻字也能显示）
 - 电脑端 `pc/nexai_push.py`：零依赖发布器，可在 Windows/macOS/Linux 直接用
 - 实测：本机 `mosquitto_pub` 通、跨机（开发机 → Pi）通、broker 重启 2s 自动重连、LWT 生效
 

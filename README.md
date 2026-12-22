@@ -50,7 +50,7 @@
 | 按压反馈 | ✅ | Dock 项着色 + 2% 缩放，卡片淡高亮 |
 | Dock 导航 | ✅ | 对话 / 消息 / 仪表 / 工具 / 设置，当前项高亮 + 顶条 |
 | 桌宠动画 | ✅ | 眨眼、声波、呼吸灯、点按回弹换心情 |
-| 中文字体 | ✅ | 界面子集 + GB2312 一级 3755 字内容字体，合计 904KB |
+| 中文字体 | ✅ | 界面子集 + GB2312 一/二级 6763 字内容字体，合计 1.3MB |
 
 ### 业务模块
 
@@ -123,7 +123,7 @@ demo/               设备端（MicroPython + LVGL）
     history.py      指标环形缓冲（100 点 ≈ 5 分钟）
     state.py        主题/时钟样式/天气/供电
     pages/          home · messages · dash · tools · settings
-  assets/fonts/     5 个字体 bin（904KB）
+  assets/fonts/     5 个字体 bin（1.3MB）
   vendor/           lv_utils · lv_timer · fs_driver · umqtt
 
 pc/                 电脑端（Windows / Linux 通用）
@@ -218,7 +218,7 @@ python pc/nexai_push.py --title "构建完成" --body "耗时 2m13s" --level inf
 | 空闲 CPU | ≈ 6%（单核占比，10ms 轮询；旧版信号定时器约 18%） |
 | 首帧到可用 | < 1s |
 | 触摸响应 | 一次点击即响应（800×480 绝对坐标） |
-| 字体占用 | 904 KB（界面子集 + 3755 字内容字体） |
+| 字体占用 | 1.3 MB（界面子集 + 6763 字内容字体） |
 | 消息端到端延迟 | 局域网 < 100ms（发布 → 屏幕出现提示） |
 
 **无人值守验证**：`tools/virtual_touch.py` 用 `/dev/uinput` 造虚拟触摸设备，按坐标注入点击；
