@@ -86,7 +86,7 @@
 │  nexai-demo.service (kiosk)                                        │
 │  ┌──────────────────────────────────────────────────────────────┐  │
 │  │ MicroPython + LVGL 9 单进程                                   │  │
-│  │   event_loop (25fps) ── 唯一调用 LVGL 的线程                   │  │
+│  │   主循环（唯一线程）── lv.timer_handler() + 10ms 轮询          │  │
 │  │      ├─ pages/   home · messages · dash · tools · settings    │  │
 │  │      ├─ mqtt_client  ── 同步轮询（无工作线程）                 │  │
 │  │      └─ history/state/messages  内存状态                       │  │
@@ -109,7 +109,7 @@
 
 ```
 demo/               设备端（MicroPython + LVGL）
-  main.py           入口：显示 → 文件系统 → 字体 → UI → 事件循环
+  main.py           入口：显示 → 文件系统 → 字体 → UI → 轮询主循环
   app/
     app.py          状态、页面调度、Dock、消息消费、指标分发
     display.py      fbdev / SDL 显示后端
@@ -134,7 +134,7 @@ pc/                 电脑端（Windows / Linux 通用）
   reminders.json    提醒清单示例
   win/              计划任务一键安装/卸载（含 add_metrics_task.ps1）
 
-deploy/             deploy.sh · run_demo.sh · run_kiosk.sh · verify_fb.sh · install_kiosk.sh
+deploy/             deploy.sh · run_demo.sh · run_kiosk.sh · verify_fb.sh · install_kiosk.sh · nexai-watchdog.sh
 tools/              make_fonts.sh · charset*.txt · virtual_touch.py
 docs/               architecture · build · mqtt-messages · ui-design · windows · screenshots
 ```
@@ -235,6 +235,7 @@ python pc/nexai_push.py --title "构建完成" --body "耗时 2m13s" --level inf
 | [docs/ui-design.md](docs/ui-design.md) | 颜色/字号/间距/圆角/动效规范，v1→v2 改版理由 |
 | [docs/mqtt-messages.md](docs/mqtt-messages.md) | 消息中心方案：拓扑、载荷、可靠性、分阶段落地 |
 | [docs/windows.md](docs/windows.md) | Windows 端部署：计划任务、提醒清单、排错 |
+| [docs/incidents/2026-12-22-freeze.md](docs/incidents/2026-12-22-freeze.md) | 卡死事故复盘：信号定时器自锁、欠压、看门狗 |
 
 ---
 

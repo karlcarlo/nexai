@@ -14,11 +14,12 @@
 │  demo/app/touch.py       输入后端：evdev 绝对坐标          │
 ├──────────────────────────────────────────────────────────┤
 │  LVGL 9.3（C） + lv_micropython（unix port）              │
-│  lv_utils.event_loop —— 唯一推进 lv_timer_handler 的地方  │
+│  主循环（main.py）—— lv.timer_handler() + 10ms 轮询        │
 └──────────────────────────────────────────────────────────┘
 ```
 
-**铁律**：只有 event_loop 所在线程调用 LVGL API；后台线程只写配置/投递状态。
+**铁律**：只有主线程调用 LVGL API；后台线程只写配置/投递状态。
+（2026-12-22 起不再用 `lv_utils.event_loop`：信号定时器的 ffi 回调会重入自锁，详见 docs/incidents/2026-12-22-freeze.md）
 demo 阶段所有动画都挂在 `App.tick_cbs` / `App.second_cbs`，由同一个 LVGL timer 统一驱动，
 天然满足这条约束，后续接入天气、语音、MPD 时也必须遵守。
 

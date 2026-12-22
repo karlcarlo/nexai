@@ -26,6 +26,9 @@ NAV = [
 # 暂无实现的页面，点击后给个提示而不是死链接
 STUBS = {}
 
+# 心跳文件：外部看门狗（deploy/nexai-watchdog.sh）靠它的 mtime 判断 UI 是否还在跑
+HEARTBEAT = os.getenv("NEXAI_HEARTBEAT") or "/run/nexai/heartbeat"
+
 
 class App:
     def __init__(self, display):
@@ -53,6 +56,8 @@ class App:
         self.history = History()
         self.pet = None
         self.bridge = None
+        self._store_dirty = False
+        self._store_last_save = 0.0
         if os.getenv("NEXAI_DEMO_MSGS") and not self.store.items:
             self._seed_demo_messages()
 
@@ -278,7 +283,7 @@ class App:
                     self.toast(title, 2200)
         if not added:
             return
-        self.store.save()
+        self._store_dirty = True      # 攒到下一次秒回调再写卡（5 秒节流）
         self._update_badges()
         if self.page == "messages" and self.msg_refresh:
             self.msg_refresh()
@@ -324,6 +329,21 @@ class App:
                 pass
         for fn in list(self.second_cbs):
             fn()
+        # 心跳：给外部看门狗判断 UI 是否还在跑（/run 是 tmpfs，不磨损 SD 卡）
+        try:
+            hb = open(HEARTBEAT, "w")
+            hb.write(str(int(time.time())))
+            hb.close()
+        except Exception:
+            pass
+        # 消息落盘节流：最多每 5 秒写一次 SD 卡，避免在 40ms tick 里同步写卡
+        if self._store_dirty and time.time() - self._store_last_save >= 5:
+            self._store_dirty = False
+            self._store_last_save = time.time()
+            try:
+                self.store.save()
+            except Exception:
+                pass
 
         # 每 15 秒刷新一次信号格
         self._net_tick = getattr(self, "_net_tick", 0) + 1

@@ -1,0 +1,7 @@
+[Unit]
+Description=nexai heartbeat watchdog (restart hung UI)
+After=nexai-demo.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/nexai-watchdog.sh

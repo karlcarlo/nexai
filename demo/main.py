@@ -60,18 +60,14 @@ def main():
             })
         lv.timer_create(_push, int(test), None)
 
-    # unix 移植需要一个事件循环来推进 lv_timer_handler
-    try:
-        from lv_utils import event_loop
-        event_loop(freq=25)
-        print("event loop: lv_utils/timer")
-        while True:
-            time.sleep_ms(500)
-    except Exception as e:
-        print("event loop fallback:", e)
-        while True:
-            lv.timer_handler()
-            time.sleep_ms(8)
+    # 主循环：自己轮询 lv_timer_handler。
+    # 不用 lv_utils.event_loop —— 它基于 SIGEV_SIGNAL 的 ffi 回调（lock=True），
+    # 某次回调耗时超过周期时，下一个信号会重入同一把非重入锁 → pthread 自锁，
+    # 界面永久卡死（2026-12-22 的事故就是这么来的）。
+    print("event loop: poll")
+    while True:
+        lv.timer_handler()
+        time.sleep_ms(10)
 
 
 main()
