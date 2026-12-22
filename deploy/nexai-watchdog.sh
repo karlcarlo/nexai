@@ -29,6 +29,6 @@ if [ -f "$LAST" ]; then
     last=$(cat "$LAST" 2>/dev/null || echo 0)
     [ $(( now - last )) -lt "$COOLDOWN" ] && exit 0
 fi
-logger -t nexai-watchdog "心跳停在 ${age}s 前，重启 ${SVC}"
+echo "nexai-watchdog: 心跳停在 ${age}s 前，重启 ${SVC}"
 echo "$now" > "$LAST"
 systemctl restart "$SVC"
